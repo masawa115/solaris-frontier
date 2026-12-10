@@ -530,7 +530,7 @@
 <div id="game-wrapper">
   <!-- Top Bar -->
   <div id="top-bar">
-    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v4.1</small></div>
+    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v4.3</small></div>
     <div class="top-stats">
       <span class="badge" id="hdr-loc">タイトル</span>
       <span class="badge" id="hdr-gold">500 G</span>
@@ -559,7 +559,7 @@
         <button class="btn-primary" onclick="startNewGame()">はじめから（オープニングへ）</button>
         <button class="btn-primary" id="btn-continue" style="background:#1e293b; border-color:#64748b;" onclick="loadGame()">つづきから</button>
       </div>
-      <div class="credit-text">v4.1 / MapChip: Pipoya</div>
+      <div class="credit-text">v4.3 / MapChip: Pipoya</div>
     </div>
 
     <!-- Opening Cutscene / Video Screen -->
@@ -667,6 +667,109 @@ TILESET.src = 'images/tileset.png';
 TILESET._loaded = false;
 TILESET.onload = () => { TILESET._loaded = true; };
 TILESET.onerror = () => { TILESET._loaded = false; };
+
+// 16-bit JRPG Party Overworld Sprite Sheet (4x4 grid, auto-removes white JPG background per cell)
+let PARTY_SHEET_CLEAN = null;
+const PARTY_SHEET_URLS = ['images/party_sprites.png', 'images/party_sprites.jpg', 'images/party_sprites.jpeg'];
+let partySheetTryIdx = 0;
+
+function stripWhiteBgPerCell(img) {
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const imgData = g.getImageData(0, 0, W, H);
+  const d = imgData.data;
+
+  // Check if already transparent at (0,0)
+  if (d[3] < 10) return c;
+
+  const cw = Math.floor(W / 4), ch = Math.floor(H / 4);
+  const visited = new Uint8Array(W * H);
+
+  function isWhiteBg(idx) {
+    const r = d[idx], gr = d[idx + 1], b = d[idx + 2], a = d[idx + 3];
+    if (a < 10) return true;
+    const minC = Math.min(r, gr, b);
+    const maxC = Math.max(r, gr, b);
+    return minC > 215 && (maxC - minC) < 35;
+  }
+
+  // Flood-fill from border of each 4x4 cell so interior whites (eyes/shirt) stay intact
+  for (let r = 0; r < 4; r++) {
+    for (let col = 0; col < 4; col++) {
+      const x0 = col * cw, y0 = r * ch;
+      const x1 = (col === 3) ? W - 1 : x0 + cw - 1;
+      const y1 = (r === 3) ? H - 1 : y0 + ch - 1;
+      const q = [];
+
+      const pushIfBg = (x, y) => {
+        const p = y * W + x;
+        if (!visited[p] && isWhiteBg(p * 4)) {
+          visited[p] = 1;
+          q.push(x, y);
+        }
+      };
+      for (let x = x0; x <= x1; x++) { pushIfBg(x, y0); pushIfBg(x, y1); }
+      for (let y = y0; y <= y1; y++) { pushIfBg(x0, y); pushIfBg(x1, y); }
+
+      let head = 0;
+      while (head < q.length) {
+        const cx = q[head++], cy = q[head++];
+        d[(cy * W + cx) * 4 + 3] = 0;
+        if (cx > x0) pushIfBg(cx - 1, cy);
+        if (cx < x1) pushIfBg(cx + 1, cy);
+        if (cy > y0) pushIfBg(cx, cy - 1);
+        if (cy < y1) pushIfBg(cx, cy + 1);
+      }
+    }
+  }
+  g.putImageData(imgData, 0, 0);
+  return c;
+}
+
+function loadPartySheet() {
+  if (partySheetTryIdx >= PARTY_SHEET_URLS.length) return;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.src = PARTY_SHEET_URLS[partySheetTryIdx];
+  img.onload = () => {
+    try { PARTY_SHEET_CLEAN = stripWhiteBgPerCell(img); }
+    catch (e) { PARTY_SHEET_CLEAN = img; }
+  };
+  img.onerror = () => {
+    partySheetTryIdx++;
+    loadPartySheet();
+  };
+}
+loadPartySheet();
+
+const PARTY_SHEET_ROW = { allen: 0, rina: 1, kyle: 2, pico: 3 };
+const PARTY_SHEET_COL = { down: 0, up: 1, left: 2, right: 3 };
+
+function drawPartySheetSprite(ctx, charId, dir, sx, sy, isMoving = false, phase = 0) {
+  if (!PARTY_SHEET_CLEAN || PARTY_SHEET_ROW[charId] === undefined) return false;
+  const row = PARTY_SHEET_ROW[charId];
+  const col = PARTY_SHEET_COL[dir] !== undefined ? PARTY_SHEET_COL[dir] : 0;
+  const cellW = (PARTY_SHEET_CLEAN.width || PARTY_SHEET_CLEAN.naturalWidth) / 4;
+  const cellH = (PARTY_SHEET_CLEAN.height || PARTY_SHEET_CLEAN.naturalHeight) / 4;
+
+  const drawSize = 66;
+  const bounce = isMoving ? Math.abs(Math.sin(phase)) * 5 : (charId === 'pico' ? Math.sin(globalTick * 0.1) * 2.5 : 0);
+  const scaleX = (charId === 'pico' && isMoving) ? 1 + Math.sin(phase * 2) * 0.06 : 1;
+  const scaleY = (charId === 'pico' && isMoving) ? 1 - Math.sin(phase * 2) * 0.06 : 1;
+  const tilt = (isMoving && charId !== 'pico') ? Math.sin(phase) * 0.045 : 0;
+
+  ctx.save();
+  ctx.translate(sx, sy + 6 - bounce);
+  if (tilt) ctx.rotate(tilt);
+  ctx.scale(scaleX, scaleY);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(PARTY_SHEET_CLEAN, col * cellW, row * cellH, cellW, cellH, -drawSize / 2, -drawSize, drawSize, drawSize);
+  ctx.restore();
+  return true;
+}
 
 function drawTileFromSheet(ctx, col, row, dx, dy, dw, dh, sw = 1, sh = 1) {
   if (!TILESET._loaded) return false;
@@ -1769,7 +1872,7 @@ function updatePlayerMovement() {
 
     if (moved) {
       const step = Math.hypot(dx, dy);
-      mapState.walkDist += step;
+      mapState.walkDist += step; mapState.isMoving = true;
       mapState.walkFrame = Math.floor(mapState.walkDist * 2.8) % 2;
 
       const last = mapState.trail[0];
@@ -1798,7 +1901,7 @@ function updatePlayerMovement() {
         }
       }
     }
-  } else mapState.walkFrame = 0;
+  } else { mapState.walkFrame = 0; mapState.isMoving = false; }
 }
 
 function findNearestInteractable() {
@@ -2142,8 +2245,11 @@ function drawMapCanvas() {
   drawables.forEach(d => {
     if (d.kind === 'member') {
       const sx = Math.floor(d.x * TS - camX), sy = Math.floor(d.y * TS - camY);
-      ctx.fillStyle = 'rgba(0,0,0,0.36)'; ctx.beginPath(); ctx.ellipse(sx, sy + 4, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.drawImage(getHiPixelSprite(d.m.id, d.dir, d.frame), sx - 21, sy - 50, 42, 56);
+      ctx.fillStyle = 'rgba(0,0,0,0.36)'; ctx.beginPath(); ctx.ellipse(sx, sy + 4, 16, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+      const phase = mapState.walkDist * 5.2 + (d.m.id === 'allen' ? 0 : 1.2);
+      if (!drawPartySheetSprite(ctx, d.m.id, d.dir, sx, sy, !!mapState.isMoving, phase)) {
+        ctx.drawImage(getHiPixelSprite(d.m.id, d.dir, d.frame), sx - 21, sy - 50, 42, 56);
+      }
     } else {
       const obj = d.obj;
       const sx = Math.floor(obj.x * TS - camX), sy = Math.floor(obj.y * TS - camY);
@@ -2152,9 +2258,11 @@ function drawMapCanvas() {
       }
       ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.beginPath(); ctx.ellipse(sx, sy + 4, obj.type === 'boss' ? 22 : 14, 6, 0, 0, Math.PI * 2); ctx.fill();
       const f = (globalTick % 36 < 18) ? 0 : 1;
-      const sp = getHiPixelSprite(obj.sprite, 'down', (obj.type === 'boss' || obj.type === 'pico_event' || obj.type === 'gather') ? f : 0);
       const szW = obj.type === 'boss' ? 54 : 42, szH = obj.type === 'boss' ? 70 : 56;
-      ctx.drawImage(sp, sx - szW / 2, sy - szH + 6, szW, szH);
+      if (!drawPartySheetSprite(ctx, obj.sprite, 'down', sx, sy, obj.type === 'pico_event', globalTick * 0.12)) {
+        const sp = getHiPixelSprite(obj.sprite, 'down', (obj.type === 'boss' || obj.type === 'pico_event' || obj.type === 'gather') ? f : 0);
+        ctx.drawImage(sp, sx - szW / 2, sy - szH + 6, szW, szH);
+      }
 
       const isStoryTarget =
         (obj.id === 'npc_rina' && !state.flags.rinaJoined) ||
