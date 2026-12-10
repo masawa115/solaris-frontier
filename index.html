@@ -530,7 +530,7 @@
 <div id="game-wrapper">
   <!-- Top Bar -->
   <div id="top-bar">
-    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v4.3</small></div>
+    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v4.4</small></div>
     <div class="top-stats">
       <span class="badge" id="hdr-loc">タイトル</span>
       <span class="badge" id="hdr-gold">500 G</span>
@@ -559,7 +559,7 @@
         <button class="btn-primary" onclick="startNewGame()">はじめから（オープニングへ）</button>
         <button class="btn-primary" id="btn-continue" style="background:#1e293b; border-color:#64748b;" onclick="loadGame()">つづきから</button>
       </div>
-      <div class="credit-text">v4.3 / MapChip: Pipoya</div>
+      <div class="credit-text">v4.4 / MapChip: Pipoya</div>
     </div>
 
     <!-- Opening Cutscene / Video Screen -->
@@ -651,14 +651,78 @@ const ASSET_KEYS = [
   'wolf', 'beetle', 'automata', 'ghost', 'gargoyle',
   'bg_1-1', 'bg_1-2', 'bg_1-3'
 ];
+function stripWhiteBgGrid(img, cols, rows) {
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const imgData = g.getImageData(0, 0, W, H);
+  const d = imgData.data;
+  if (d[3] < 10) return c;
+
+  const cw = Math.floor(W / cols), ch = Math.floor(H / rows);
+  const visited = new Uint8Array(W * H);
+
+  function isWhiteBg(idx) {
+    const r = d[idx], gr = d[idx + 1], b = d[idx + 2], a = d[idx + 3];
+    if (a < 10) return true;
+    const minC = Math.min(r, gr, b), maxC = Math.max(r, gr, b);
+    return minC > 215 && (maxC - minC) < 35;
+  }
+
+  for (let r = 0; r < rows; r++) {
+    for (let col = 0; col < cols; col++) {
+      const x0 = col * cw, y0 = r * ch;
+      const x1 = (col === cols - 1) ? W - 1 : x0 + cw - 1;
+      const y1 = (r === rows - 1) ? H - 1 : y0 + ch - 1;
+      const q = [];
+      const pushIfBg = (x, y) => {
+        const p = y * W + x;
+        if (!visited[p] && isWhiteBg(p * 4)) { visited[p] = 1; q.push(x, y); }
+      };
+      for (let x = x0; x <= x1; x++) { pushIfBg(x, y0); pushIfBg(x, y1); }
+      for (let y = y0; y <= y1; y++) { pushIfBg(x0, y); pushIfBg(x1, y); }
+      let head = 0;
+      while (head < q.length) {
+        const cx = q[head++], cy = q[head++];
+        d[(cy * W + cx) * 4 + 3] = 0;
+        if (cx > x0) pushIfBg(cx - 1, cy);
+        if (cx < x1) pushIfBg(cx + 1, cy);
+        if (cy > y0) pushIfBg(cx, cy - 1);
+        if (cy < y1) pushIfBg(cx, cy + 1);
+      }
+    }
+  }
+  g.putImageData(imgData, 0, 0);
+  return c;
+}
+
 const SPRITES = {};
+const BG_KEYS = new Set(['bg_1-1', 'bg_1-2', 'bg_1-3']);
 ASSET_KEYS.forEach(key => {
-  const img = new Image();
-  img.src = `images/${key}.png`;
-  img._loaded = false;
-  img.onload = () => { img._loaded = true; };
-  img.onerror = () => { img._loaded = false; };
-  SPRITES[key] = img;
+  const exts = ['png', 'jpg', 'jpeg'];
+  let idx = 0;
+  const entry = { _loaded: false, img: null, naturalWidth: 0, naturalHeight: 0 };
+  SPRITES[key] = entry;
+  function tryLoad() {
+    if (idx >= exts.length) return;
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.src = `images/${key}.${exts[idx]}`;
+    im.onload = () => {
+      let finalSrc = im;
+      if (!BG_KEYS.has(key)) {
+        try { finalSrc = stripWhiteBgGrid(im, 1, 1); } catch (e) { finalSrc = im; }
+      }
+      entry.img = finalSrc;
+      entry.naturalWidth = finalSrc.width || im.naturalWidth;
+      entry.naturalHeight = finalSrc.height || im.naturalHeight;
+      entry._loaded = true;
+    };
+    im.onerror = () => { idx++; tryLoad(); };
+  }
+  tryLoad();
 });
 
 // Pipoya 32x32 BaseChip Tileset Loader (8 columns x 32px)
@@ -741,6 +805,61 @@ function loadPartySheet() {
   img.onerror = () => {
     partySheetTryIdx++;
     loadPartySheet();
+
+// 16-bit JRPG Town NPC Sprite Sheet (3x2 grid: baldo, hermes, guts / mia, tobio, noah)
+let NPC_SHEET_CLEAN = null;
+const NPC_SHEET_URLS = ['images/npc_sprites.png', 'images/npc_sprites.jpg', 'images/npc_sprites.jpeg'];
+let npcSheetTryIdx = 0;
+const NPC_SHEET_MAP = {
+  npc_baldo:  { col: 0, row: 0 },
+  npc_hermes: { col: 1, row: 0 },
+  npc_guts:   { col: 2, row: 0 },
+  npc_mia:    { col: 0, row: 1 },
+  npc_tobio:  { col: 1, row: 1 },
+  npc_noah:   { col: 2, row: 1 }
+};
+
+function loadNpcSheet() {
+  if (npcSheetTryIdx >= NPC_SHEET_URLS.length) return;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.src = NPC_SHEET_URLS[npcSheetTryIdx];
+  img.onload = () => {
+    try { NPC_SHEET_CLEAN = stripWhiteBgGrid(img, 3, 2); }
+    catch (e) { NPC_SHEET_CLEAN = img; }
+  };
+  img.onerror = () => { npcSheetTryIdx++; loadNpcSheet(); };
+}
+loadNpcSheet();
+
+function drawNpcSheetSprite(ctx, npcKey, sx, sy) {
+  const pos = NPC_SHEET_MAP[npcKey];
+  if (!NPC_SHEET_CLEAN || !pos) return false;
+  const cellW = (NPC_SHEET_CLEAN.width || NPC_SHEET_CLEAN.naturalWidth) / 3;
+  const cellH = (NPC_SHEET_CLEAN.height || NPC_SHEET_CLEAN.naturalHeight) / 2;
+  const drawH = 66;
+  const drawW = Math.round(drawH * (cellW / cellH));
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(NPC_SHEET_CLEAN, pos.col * cellW, pos.row * cellH, cellW, cellH, sx - drawW / 2, sy - drawH + 8, drawW, drawH);
+  ctx.restore();
+  return true;
+}
+
+function getNpcPortraitDataUrl(npcKey) {
+  const pos = NPC_SHEET_MAP[npcKey];
+  if (!NPC_SHEET_CLEAN || !pos) return null;
+  const cellW = (NPC_SHEET_CLEAN.width || NPC_SHEET_CLEAN.naturalWidth) / 3;
+  const cellH = (NPC_SHEET_CLEAN.height || NPC_SHEET_CLEAN.naturalHeight) / 2;
+  const c = document.createElement('canvas');
+  c.width = 72; c.height = 72;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  const scale = Math.min(72 / cellW, 72 / cellH);
+  const dw = cellW * scale, dh = cellH * scale;
+  g.drawImage(NPC_SHEET_CLEAN, pos.col * cellW, pos.row * cellH, cellW, cellH, (72 - dw) / 2, (72 - dh) / 2, dw, dh);
+  return c.toDataURL();
+}
   };
 }
 loadPartySheet();
@@ -778,15 +897,16 @@ function drawTileFromSheet(ctx, col, row, dx, dy, dw, dh, sw = 1, sh = 1) {
   return true;
 }
 
-function drawSpriteContain(ctx, img, cx, bottomY, targetH, flipX = false, scaleX = 1, scaleY = 1) {
-  if (!img || !img._loaded || !img.naturalHeight) return false;
-  const aspect = img.naturalWidth / img.naturalHeight;
+function drawSpriteContain(ctx, entry, cx, bottomY, targetH, flipX = false, scaleX = 1, scaleY = 1) {
+  if (!entry || !entry._loaded || !entry.naturalHeight) return false;
+  const srcImg = entry.img || entry;
+  const aspect = entry.naturalWidth / entry.naturalHeight;
   const drawH = targetH * scaleY;
   const drawW = (targetH * aspect) * scaleX;
   ctx.save();
   ctx.translate(cx, bottomY);
   if (flipX) ctx.scale(-1, 1);
-  ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+  ctx.drawImage(srcImg, -drawW / 2, -drawH, drawW, drawH);
   ctx.restore();
   return true;
 }
@@ -1150,27 +1270,27 @@ const ARMORS_MASTER = [
 
 const ENEMIES = {
   wolf: {
-    name: 'モス・ウルフ', lv: 2, hp: 58, atk: 18, def: 8, spd: 15, weak: ['火'], exp: 28, gold: 45, color: '#65a30d', size: 88,
+    name: 'モス・ウルフ', lv: 2, hp: 58, atk: 18, def: 8, spd: 15, weak: ['火'], exp: 28, gold: 45, color: '#65a30d', size: 132,
     moves: [{ name: 'かみつき', mult: 1.0 }, { name: '飛びかかり', mult: 1.25 }],
     drops: ['wolf_pelt', 'iron_ore']
   },
   beetle: {
-    name: 'フォレスト・ビートル', lv: 3, hp: 75, atk: 20, def: 15, spd: 9, weak: ['火', '光'], exp: 34, gold: 55, color: '#0d9488', size: 90,
+    name: 'フォレスト・ビートル', lv: 3, hp: 75, atk: 20, def: 15, spd: 9, weak: ['火', '光'], exp: 34, gold: 55, color: '#0d9488', size: 136,
     moves: [{ name: '角突き', mult: 1.1 }, { name: '重プレス', mult: 1.3 }],
     drops: ['iron_ore', 'blue_shard']
   },
   automata: {
-    name: 'オートマタ・ガード', lv: 6, hp: 135, atk: 34, def: 22, spd: 16, weak: ['雷'], exp: 68, gold: 110, color: '#64748b', size: 98,
+    name: 'オートマタ・ガード', lv: 6, hp: 135, atk: 34, def: 22, spd: 16, weak: ['雷'], exp: 68, gold: 110, color: '#64748b', size: 146,
     moves: [{ name: '警備レーザー', mult: 1.15, attr: '雷' }, { name: '回転ブレード', mult: 1.3 }],
     drops: ['old_gear', 'thunder_stone']
   },
   ghost: {
-    name: 'ミアズマ・ゴースト', lv: 7, hp: 115, atk: 36, def: 14, spd: 21, weak: ['光', '火'], exp: 74, gold: 120, color: '#9333ea', size: 94,
+    name: 'ミアズマ・ゴースト', lv: 7, hp: 115, atk: 36, def: 14, spd: 21, weak: ['光', '火'], exp: 74, gold: 120, color: '#9333ea', size: 140,
     moves: [{ name: '瘴気の波動', mult: 1.1, all: true }, { name: 'ライフドレイン', mult: 1.2 }],
     drops: ['light_stone', 'ether']
   },
   gargoyle: {
-    name: '黒晶のガーゴイル', lv: 10, hp: 195, atk: 48, def: 30, spd: 24, weak: ['光', '雷'], exp: 115, gold: 180, color: '#475569', size: 106,
+    name: '黒晶のガーゴイル', lv: 10, hp: 195, atk: 48, def: 30, spd: 24, weak: ['光', '雷'], exp: 115, gold: 180, color: '#475569', size: 152,
     moves: [{ name: '急降下撃', mult: 1.35 }, { name: '黒晶弾', mult: 1.2, attr: '闇' }],
     drops: ['light_stone', 'old_gear']
   },
@@ -1717,8 +1837,9 @@ function showNextDialogue() {
   if (line.img && SPRITES[line.img] && SPRITES[line.img]._loaded) {
     pBox.innerHTML = `<img src="images/${line.img}.png" alt="${line.speaker}">`;
   } else if (line.pixel) {
-    const dataUrl = getHiPixelSprite(line.pixel, 'down', 0).toDataURL();
-    pBox.innerHTML = `<img src="${dataUrl}" style="image-rendering:pixelated; width:56px; height:74px;">`;
+    const npcUrl = getNpcPortraitDataUrl(line.pixel);
+    const dataUrl = npcUrl || getHiPixelSprite(line.pixel, 'down', 0).toDataURL();
+    pBox.innerHTML = `<img src="${dataUrl}" style="image-rendering:pixelated; width:72px; height:72px; object-fit:contain;">`;
   } else {
     pBox.innerHTML = `<span style="font-size:28px;">✦</span>`;
   }
@@ -2259,7 +2380,8 @@ function drawMapCanvas() {
       ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.beginPath(); ctx.ellipse(sx, sy + 4, obj.type === 'boss' ? 22 : 14, 6, 0, 0, Math.PI * 2); ctx.fill();
       const f = (globalTick % 36 < 18) ? 0 : 1;
       const szW = obj.type === 'boss' ? 54 : 42, szH = obj.type === 'boss' ? 70 : 56;
-      if (!drawPartySheetSprite(ctx, obj.sprite, 'down', sx, sy, obj.type === 'pico_event', globalTick * 0.12)) {
+      if (!drawPartySheetSprite(ctx, obj.sprite, 'down', sx, sy, obj.type === 'pico_event', globalTick * 0.12) &&
+          !drawNpcSheetSprite(ctx, obj.sprite, sx, sy)) {
         const sp = getHiPixelSprite(obj.sprite, 'down', (obj.type === 'boss' || obj.type === 'pico_event' || obj.type === 'gather') ? f : 0);
         ctx.drawImage(sp, sx - szW / 2, sy - szH + 6, szW, szH);
       }
@@ -2845,7 +2967,7 @@ function drawBattleCanvas() {
   }
 
   const bgImg = SPRITES['bg_' + area.id];
-  if (bgImg && bgImg._loaded) { ctx.drawImage(bgImg, 0, 0, W, H); ctx.fillStyle = 'rgba(8, 12, 22, 0.32)'; ctx.fillRect(0, 0, W, H); }
+  if (bgImg && bgImg._loaded) { ctx.drawImage(bgImg.img || bgImg, 0, 0, W, H); ctx.fillStyle = 'rgba(8, 12, 22, 0.32)'; ctx.fillRect(0, 0, W, H); }
   else {
     const grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, area.skyTop || '#0f172a'); grad.addColorStop(0.55, area.skyMid || '#1e293b');
