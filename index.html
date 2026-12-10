@@ -530,7 +530,7 @@
 <div id="game-wrapper">
   <!-- Top Bar -->
   <div id="top-bar">
-    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v4.4</small></div>
+    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v4.5</small></div>
     <div class="top-stats">
       <span class="badge" id="hdr-loc">タイトル</span>
       <span class="badge" id="hdr-gold">500 G</span>
@@ -559,7 +559,7 @@
         <button class="btn-primary" onclick="startNewGame()">はじめから（オープニングへ）</button>
         <button class="btn-primary" id="btn-continue" style="background:#1e293b; border-color:#64748b;" onclick="loadGame()">つづきから</button>
       </div>
-      <div class="credit-text">v4.4 / MapChip: Pipoya</div>
+      <div class="credit-text">v4.5 / MapChip: Pipoya</div>
     </div>
 
     <!-- Opening Cutscene / Video Screen -->
@@ -805,6 +805,9 @@ function loadPartySheet() {
   img.onerror = () => {
     partySheetTryIdx++;
     loadPartySheet();
+  };
+}
+loadPartySheet();
 
 // 16-bit JRPG Town NPC Sprite Sheet (3x2 grid: baldo, hermes, guts / mia, tobio, noah)
 let NPC_SHEET_CLEAN = null;
@@ -860,9 +863,6 @@ function getNpcPortraitDataUrl(npcKey) {
   g.drawImage(NPC_SHEET_CLEAN, pos.col * cellW, pos.row * cellH, cellW, cellH, (72 - dw) / 2, (72 - dh) / 2, dw, dh);
   return c.toDataURL();
 }
-  };
-}
-loadPartySheet();
 
 const PARTY_SHEET_ROW = { allen: 0, rina: 1, kyle: 2, pico: 3 };
 const PARTY_SHEET_COL = { down: 0, up: 1, left: 2, right: 3 };
