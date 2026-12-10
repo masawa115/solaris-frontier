@@ -530,7 +530,7 @@
 <div id="game-wrapper">
   <!-- Top Bar -->
   <div id="top-bar">
-    <div class="top-title">✦ ソラリス・フロンティア</div>
+    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v4.1</small></div>
     <div class="top-stats">
       <span class="badge" id="hdr-loc">タイトル</span>
       <span class="badge" id="hdr-gold">500 G</span>
@@ -559,7 +559,7 @@
         <button class="btn-primary" onclick="startNewGame()">はじめから（オープニングへ）</button>
         <button class="btn-primary" id="btn-continue" style="background:#1e293b; border-color:#64748b;" onclick="loadGame()">つづきから</button>
       </div>
-      <div class="credit-text">MapChip: Pipoya</div>
+      <div class="credit-text">v4.1 / MapChip: Pipoya</div>
     </div>
 
     <!-- Opening Cutscene / Video Screen -->
@@ -2029,10 +2029,8 @@ function drawMapCanvas() {
         }
       } else if (ch === ',') {
         if (TILESET._loaded) {
-          drawTileFromSheet(ctx, (x + y) % 2 === 0 ? 0 : 1, 0, sx, sy, TS, TS);
-          // Occasional Pipoya flowers/grass tufts from Row 4
-          if ((x * 7 + y * 13) % 11 === 0) drawTileFromSheet(ctx, 1, 4, sx, sy, TS, TS);
-          else if ((x * 5 + y * 9) % 13 === 0) drawTileFromSheet(ctx, 2, 4, sx, sy, TS, TS);
+          // Single uniform grass tile (Col 0, Row 0) - no checkerboard, no broken tree parts!
+          drawTileFromSheet(ctx, 0, 0, sx, sy, TS, TS);
         } else {
           ctx.fillStyle = '#2d6a4f'; ctx.fillRect(sx, sy, TS, TS);
           ctx.fillStyle = '#40916c'; ctx.fillRect(sx + 8, sy + 10, 6, 4); ctx.fillRect(sx + 30, sy + 32, 6, 4);
