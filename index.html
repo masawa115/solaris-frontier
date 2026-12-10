@@ -1133,10 +1133,10 @@ const MAPS = {
       '~~~~~~~~~~~~~~~~~~~~~~~~'
     ],
     buildings: [
-      { x: 1, y: 1, w: 6, h: 3, doorX: 3, roof: '#991b1b', wall: '#d6c7b2', trim: '#5c3a21', label: '🔨 リナの鍛冶工房', chimney: true },
-      { x: 9, y: 1, w: 6, h: 3, doorX: 11, roof: '#1d4ed8', wall: '#e2e8f0', trim: '#94a3b8', label: '🏛 天空の聖堂', cross: true },
-      { x: 17, y: 1, w: 6, h: 3, doorX: 19, roof: '#b45309', wall: '#d6c7b2', trim: '#451a03', label: '🧭 開拓ギルド本部', flag: true },
-      { x: 1, y: 7, w: 5, h: 3, doorX: 3, roof: '#0f766e', wall: '#e7e5e4', trim: '#57534e', label: '🛏 宿屋『止まり木』', chimney: true }
+      { x: 1, y: 1, w: 6, h: 3, doorX: 3, roofCol: 3, wallRow: 50, winCol: 0, roof: '#991b1b', wall: '#d6c7b2', trim: '#5c3a21', label: '🔨 リナの鍛冶工房', chimney: true },
+      { x: 9, y: 1, w: 6, h: 3, doorX: 11, roofCol: 2, wallRow: 48, winCol: 2, roof: '#1d4ed8', wall: '#e2e8f0', trim: '#94a3b8', label: '🏛 天空の聖堂', cross: true },
+      { x: 17, y: 1, w: 6, h: 3, doorX: 19, roofCol: 1, wallRow: 46, winCol: 1, roof: '#b45309', wall: '#d6c7b2', trim: '#451a03', label: '🧭 開拓ギルド本部', flag: true },
+      { x: 1, y: 7, w: 5, h: 3, doorX: 3, roofCol: 6, wallRow: 44, winCol: 0, roof: '#0f766e', wall: '#e7e5e4', trim: '#57534e', label: '🛏 宿屋『止まり木』', chimney: true }
     ],
     warps: [
       { x: 3, y: 3, toMap: 'int_blacksmith', toX: 6.5, toY: 8.2, label: '鍛冶工房へ' },
@@ -1913,72 +1913,74 @@ function drawDetailedBuilding(ctx, b, camX, camY) {
   const w = b.w * TS;
   const h = b.h * TS;
 
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.fillRect(x + 6, y + h - 4, w - 4, 12);
+  // Ground drop shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.36)';
+  ctx.fillRect(x + 4, y + h - 4, w - 4, 10);
 
-  const roofH = Math.floor(h * 0.52);
-  const wallY = y + roofH;
-  const wallH = h - roofH;
-  ctx.fillStyle = b.wall;
-  ctx.fillRect(x + 4, wallY, w - 8, wallH);
-
-  ctx.fillStyle = '#475569';
-  ctx.fillRect(x + 4, y + h - 12, w - 8, 12);
-
-  ctx.fillStyle = b.trim;
-  ctx.fillRect(x + 4, wallY, 8, wallH);
-  ctx.fillRect(x + w - 12, wallY, 8, wallH);
-  ctx.fillRect(x + 4, wallY, w - 8, 6);
-  for (let i = 1; i < b.w; i++) ctx.fillRect(x + i * TS - 2, wallY, 4, wallH - 10);
-
-  for (let i = 0; i < b.w; i++) {
-    const gx = b.x + i;
-    if (gx === b.doorX) continue;
-    if (i === 0 || i === b.w - 1 || i % 2 === 1) {
-      const wx = x + i * TS + 11, wy = wallY + 14;
-      ctx.fillStyle = b.trim; ctx.fillRect(wx - 2, wy - 2, 28, 26);
-      ctx.fillStyle = '#fde68a'; ctx.fillRect(wx, wy, 24, 22);
-      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(wx + 2, wy + 2, 8, 8);
-      ctx.fillStyle = b.trim; ctx.fillRect(wx + 11, wy, 2, 22); ctx.fillRect(wx, wy + 10, 24, 2);
+  if (TILESET._loaded) {
+    // 1. Roof (top 1.5 rows using Pipoya Roof Tiles R70-R73)
+    for (let i = 0; i < b.w; i++) {
+      const tx = x + i * TS;
+      drawTileFromSheet(ctx, b.roofCol, 70, tx, y, TS, TS);
+      drawTileFromSheet(ctx, b.roofCol, 72, tx, y + Math.floor(TS * 0.72), TS, Math.ceil(TS * 0.8));
     }
+    // Roof edge border
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, Math.floor(TS * 1.52));
+
+    // 2. Exterior Walls (bottom 1.5 rows using Pipoya Wall Tiles R44-R51)
+    const wallTopY = y + Math.floor(TS * 1.5);
+    const wallH = h - Math.floor(TS * 1.5);
+    for (let i = 0; i < b.w; i++) {
+      const tx = x + i * TS;
+      const wallCol = (i === 0) ? 0 : (i === b.w - 1) ? 2 : 1;
+      drawTileFromSheet(ctx, wallCol, b.wallRow, tx, wallTopY, TS, Math.ceil(wallH * 0.55));
+      drawTileFromSheet(ctx, wallCol, b.wallRow + 1, tx, wallTopY + Math.floor(wallH * 0.5), TS, Math.ceil(wallH * 0.52));
+
+      // Windows on non-door tiles (Pipoya Windows R74)
+      const gx = b.x + i;
+      if (gx !== b.doorX && (i === 0 || i === b.w - 1 || i % 2 === 1)) {
+        drawTileFromSheet(ctx, b.winCol || 0, 74, tx + 6, wallTopY + 12, TS - 12, TS - 12);
+      }
+    }
+
+    // 3. Entrance Doorway (Pipoya Door Col 7)
+    const dx = Math.floor(b.doorX * TS - camX);
+    drawTileFromSheet(ctx, 7, 48, dx + 2, wallTopY + 14, TS - 4, wallH - 14);
+    const glow = 0.22 + Math.sin(globalTick * 0.08) * 0.08;
+    ctx.fillStyle = `rgba(253, 224, 71, ${glow})`;
+    ctx.fillRect(dx + 8, y + h - 8, TS - 16, 8);
+  } else {
+    // Fallback if tileset.png is missing
+    const roofH = Math.floor(h * 0.52);
+    ctx.fillStyle = b.wall; ctx.fillRect(x + 4, y + roofH, w - 8, h - roofH);
+    ctx.fillStyle = b.roof; ctx.fillRect(x, y, w, roofH);
+    const dx = Math.floor(b.doorX * TS - camX);
+    ctx.fillStyle = '#291509'; ctx.fillRect(dx + 6, y + roofH + 10, TS - 12, h - roofH - 10);
   }
 
-  const dx = Math.floor(b.doorX * TS - camX);
-  ctx.fillStyle = '#291509'; ctx.fillRect(dx + 6, wallY + 10, TS - 12, wallH - 10);
-  ctx.strokeStyle = b.trim; ctx.lineWidth = 3; ctx.strokeRect(dx + 6, wallY + 10, TS - 12, wallH - 10);
-  const glow = 0.25 + Math.sin(globalTick * 0.08) * 0.08;
-  ctx.fillStyle = `rgba(253, 224, 71, ${glow})`; ctx.fillRect(dx + 10, y + h - 8, TS - 20, 10);
-  ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(dx + TS - 2, wallY + 20, 4, 0, Math.PI * 2); ctx.fill();
-
-  ctx.fillStyle = b.roof;
-  ctx.beginPath();
-  ctx.moveTo(x - 4, wallY + 4); ctx.lineTo(x + 14, y - 4); ctx.lineTo(x + w - 14, y - 4); ctx.lineTo(x + w + 4, wallY + 4);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2; ctx.stroke();
-
-  ctx.fillStyle = 'rgba(0,0,0,0.18)';
-  for (let ry = y + 8; ry < wallY - 4; ry += 12) ctx.fillRect(x + 10, ry, w - 20, 3);
-  ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(x + 18, y + 1, w - 36, 4);
-
+  // Animated Chimney Smoke / Cross / Flag
   if (b.chimney) {
-    const cx = x + w - 34, cy = y - 14;
-    ctx.fillStyle = '#475569'; ctx.fillRect(cx, cy, 16, 22);
+    const cx = x + w - 34, cy = y - 12;
+    ctx.fillStyle = '#475569'; ctx.fillRect(cx, cy, 16, 20);
     ctx.fillStyle = '#334155'; ctx.fillRect(cx - 2, cy, 20, 5);
-    const smY = cy - ((globalTick * 0.4) % 26);
-    const smA = Math.max(0, 0.55 - ((globalTick * 0.4) % 26) / 48);
+    const smY = cy - ((globalTick * 0.4) % 24);
+    const smA = Math.max(0, 0.55 - ((globalTick * 0.4) % 24) / 44);
     ctx.fillStyle = `rgba(226, 232, 240, ${smA})`;
     ctx.beginPath(); ctx.arc(cx + 8 + Math.sin(globalTick * 0.06) * 5, smY, 7, 0, Math.PI * 2); ctx.fill();
   }
-  if (b.cross) { ctx.fillStyle = '#fde047'; ctx.fillRect(x + w / 2 - 3, y - 18, 6, 20); ctx.fillRect(x + w / 2 - 9, y - 12, 18, 5); }
+  if (b.cross) { ctx.fillStyle = '#fde047'; ctx.fillRect(x + w / 2 - 3, y - 16, 6, 18); ctx.fillRect(x + w / 2 - 9, y - 10, 18, 5); }
   if (b.flag) {
-    ctx.fillStyle = '#cbd5e1'; ctx.fillRect(x + w / 2 - 2, y - 20, 3, 20);
-    ctx.fillStyle = '#ef4444'; ctx.fillRect(x + w / 2 + 1, y - 20, 18, 10 + Math.sin(globalTick * 0.12) * 1.5);
+    ctx.fillStyle = '#cbd5e1'; ctx.fillRect(x + w / 2 - 2, y - 18, 3, 18);
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(x + w / 2 + 1, y - 18, 18, 10 + Math.sin(globalTick * 0.12) * 1.5);
   }
 
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'; ctx.fillRect(x + w / 2 - 74, y + 18, 148, 22);
-  ctx.strokeStyle = '#d4b475'; ctx.lineWidth = 1.5; ctx.strokeRect(x + w / 2 - 74, y + 18, 148, 22);
+  // Signboard
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'; ctx.fillRect(x + w / 2 - 74, y + 14, 148, 22);
+  ctx.strokeStyle = '#d4b475'; ctx.lineWidth = 1.5; ctx.strokeRect(x + w / 2 - 74, y + 14, 148, 22);
   ctx.fillStyle = '#fde68a'; ctx.font = 'bold 11.5px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText(b.label, x + w / 2, y + 33);
+  ctx.fillText(b.label, x + w / 2, y + 29);
 }
 
 function drawMapCanvas() {
@@ -2054,9 +2056,13 @@ function drawMapCanvas() {
         ctx.fillStyle = '#451a03';
         ctx.fillRect(sx, sy + 10, TS, 2); ctx.fillRect(sx, sy + 26, TS, 2); ctx.fillRect(sx, sy + 42, TS, 2);
       } else if (ch === '#') {
-        ctx.fillStyle = map.isInterior ? '#334155' : (map.id === '1-3' ? '#1e1b4b' : '#334155');
-        ctx.fillRect(sx, sy, TS, TS);
-        ctx.fillStyle = '#1e293b'; ctx.fillRect(sx + 4, sy + 4, TS - 8, TS - 8);
+        if (TILESET._loaded) {
+          drawTileFromSheet(ctx, 1, map.isInterior ? 46 : 56, sx, sy, TS, TS);
+        } else {
+          ctx.fillStyle = map.isInterior ? '#334155' : (map.id === '1-3' ? '#1e1b4b' : '#334155');
+          ctx.fillRect(sx, sy, TS, TS);
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(sx + 4, sy + 4, TS - 8, TS - 8);
+        }
       } else if (ch === 'C') {
         ctx.fillStyle = '#6b4423'; ctx.fillRect(sx, sy, TS, TS);
         ctx.fillStyle = '#92400e'; ctx.fillRect(sx, sy + 8, TS, TS - 14);
@@ -2080,13 +2086,28 @@ function drawMapCanvas() {
         }
       } else if (ch === 'T') {
         if (TILESET._loaded) {
-          drawTileFromSheet(ctx, 1, 0, sx, sy, TS, TS); // Grass under tree
-          // Lush Pipoya 2x2 tree drawn cleanly onto tile
-          drawTileFromSheet(ctx, (x + y) % 2 === 0 ? 0 : 2, 1, sx - 6, sy - 14, TS + 12, TS + 14, 2, 2);
+          drawTileFromSheet(ctx, 0, 0, sx, sy, TS, TS); // Grass base
+          // Clean 1x1 Pipoya bush/tree-crown base (Row 5 Col 0/1) for seamless forest edge without clipping
+          drawTileFromSheet(ctx, (x + y) % 2 === 0 ? 0 : 1, 5, sx, sy, TS, TS);
         } else {
           ctx.fillStyle = '#1b4332'; ctx.fillRect(sx, sy, TS, TS);
           ctx.fillStyle = '#081c15'; ctx.beginPath(); ctx.arc(sx + TS / 2, sy + TS / 2 + 2, 21, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#2d6a4f'; ctx.beginPath(); ctx.arc(sx + TS / 2 - 3, sy + TS / 2 - 3, 15, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+  }
+
+  // 1.5. Draw full 2x2 Pipoya Tall Trees cleanly on forest tiles (no clipping/overlapping bugs)
+  if (TILESET._loaded && !map.isInterior) {
+    for (let y = 0; y < map.h; y++) {
+      for (let x = 0; x < map.w; x++) {
+        if (map.tiles[y][x] === 'T' && (x % 2 === 0) && (y % 2 === 0)) {
+          const sx = Math.floor(x * TS - camX);
+          const sy = Math.floor(y * TS - camY);
+          if (sx < -TS * 2 || sy < -TS * 2 || sx > W + TS || sy > H + TS) continue;
+          const treeCol = ((x + y) % 4 === 0) ? 0 : 2; // Light green or deep green tree (Row 1-2, 2x2)
+          drawTileFromSheet(ctx, treeCol, 1, sx, sy - Math.floor(TS * 0.25), TS * 2, TS * 2, 2, 2);
         }
       }
     }
