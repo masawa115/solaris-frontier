@@ -556,7 +556,7 @@
 <div id="game-wrapper">
   <!-- Top Bar -->
   <div id="top-bar">
-    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v4.8</small></div>
+    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v4.9</small></div>
     <div class="top-stats">
       <span class="badge" id="hdr-loc">タイトル</span>
       <span class="badge" id="hdr-gold">500 G</span>
@@ -585,7 +585,7 @@
         <button class="btn-primary" onclick="startNewGame()">はじめから（オープニングへ）</button>
         <button class="btn-primary" id="btn-continue" style="background:#1e293b; border-color:#64748b;" onclick="loadGame()">つづきから</button>
       </div>
-      <div class="credit-text">v4.8 / MapChip: Pipoya</div>
+      <div class="credit-text">v4.9 / MapChip: Pipoya</div>
     </div>
 
     <!-- Opening Cutscene / Video Screen -->
@@ -2155,7 +2155,7 @@ function enterMap(mapId, sx, sy, withFade = false) {
     joy.active = false; joy.vx = 0; joy.vy = 0;
     mapState.keys = { up: false, down: false, left: false, right: false };
 
-    document.getElementById('map-screen').style.display = 'block';
+    document.getElementById('map-screen').style.display = 'block'; CANVAS_METRICS.dirty = true;
     document.getElementById('battle-screen').style.display = 'none';
     document.getElementById('hdr-loc').textContent = m.name;
     document.getElementById('field-return-box').style.display = m.isTown ? 'none' : 'block';
@@ -2407,31 +2407,55 @@ function handleObjectInteraction(obj) {
   }
 }
 
-// ==================== HIGH-RES MAP & PIPOYA TILESET RENDERER ====================
-function drawDetailedBuilding(ctx, b, camX, camY) {
-  const TS = TILE_SIZE;
-  const x = Math.floor(b.x * TS - camX);
-  const y = Math.floor(b.y * TS - camY);
+// ==================== ULTRA-FAST OFFSCREEN-CACHED MAP RENDERER (v4.9) ====================
+let MAP_BG_CACHE = { mapId: null, ts: 0, tilesetLoaded: false, canvas: null };
+let CANVAS_METRICS = { mapW: 0, mapH: 0, btlW: 0, btlH: 0, dpr: 1, dirty: true };
+
+window.addEventListener('resize', () => { CANVAS_METRICS.dirty = true; });
+window.addEventListener('orientationchange', () => { setTimeout(() => { CANVAS_METRICS.dirty = true; }, 120); });
+
+function syncCanvasResolution(canvas, isBattle = false) {
+  if (!CANVAS_METRICS.dirty && ((isBattle && CANVAS_METRICS.btlW > 0) || (!isBattle && CANVAS_METRICS.mapW > 0))) {
+    return isBattle
+      ? { W: CANVAS_METRICS.btlW, H: CANVAS_METRICS.btlH, dpr: CANVAS_METRICS.dpr }
+      : { W: CANVAS_METRICS.mapW, H: CANVAS_METRICS.mapH, dpr: CANVAS_METRICS.dpr };
+  }
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return { W: canvas.width, H: canvas.height, dpr: 1 };
+  // Cap DPR at 1.5 on mobile for crisp pixel art with half the GPU fillrate
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const targetW = Math.round(rect.width * dpr);
+  const targetH = Math.round(rect.height * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+  CANVAS_METRICS.dpr = dpr;
+  if (isBattle) { CANVAS_METRICS.btlW = rect.width; CANVAS_METRICS.btlH = rect.height; }
+  else { CANVAS_METRICS.mapW = rect.width; CANVAS_METRICS.mapH = rect.height; }
+  CANVAS_METRICS.dirty = false;
+  return { W: rect.width, H: rect.height, dpr };
+}
+
+function drawStaticBuildingToCache(ctx, b, TS) {
+  const x = Math.floor(b.x * TS);
+  const y = Math.floor(b.y * TS);
   const w = b.w * TS;
   const h = b.h * TS;
 
-  // Ground drop shadow
   ctx.fillStyle = 'rgba(0,0,0,0.36)';
   ctx.fillRect(x + 4, y + h - 4, w - 4, 10);
 
   if (TILESET._loaded) {
-    // 1. Roof (top 1.5 rows using Pipoya Roof Tiles R70-R73)
     for (let i = 0; i < b.w; i++) {
       const tx = x + i * TS;
       drawTileFromSheet(ctx, b.roofCol, 70, tx, y, TS, TS);
       drawTileFromSheet(ctx, b.roofCol, 72, tx, y + Math.floor(TS * 0.72), TS, Math.ceil(TS * 0.8));
     }
-    // Roof edge border
     ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
     ctx.lineWidth = 2;
     ctx.strokeRect(x, y, w, Math.floor(TS * 1.52));
 
-    // 2. Exterior Walls (bottom 1.5 rows using Pipoya Wall Tiles R44-R51)
     const wallTopY = y + Math.floor(TS * 1.5);
     const wallH = h - Math.floor(TS * 1.5);
     for (let i = 0; i < b.w; i++) {
@@ -2439,104 +2463,61 @@ function drawDetailedBuilding(ctx, b, camX, camY) {
       const wallCol = (i === 0) ? 0 : (i === b.w - 1) ? 2 : 1;
       drawTileFromSheet(ctx, wallCol, b.wallRow, tx, wallTopY, TS, Math.ceil(wallH * 0.55));
       drawTileFromSheet(ctx, wallCol, b.wallRow + 1, tx, wallTopY + Math.floor(wallH * 0.5), TS, Math.ceil(wallH * 0.52));
-
-      // Windows on non-door tiles (Pipoya Windows R74)
       const gx = b.x + i;
       if (gx !== b.doorX && (i === 0 || i === b.w - 1 || i % 2 === 1)) {
         drawTileFromSheet(ctx, b.winCol || 0, 74, tx + 6, wallTopY + 12, TS - 12, TS - 12);
       }
     }
-
-    // 3. Entrance Doorway (only if enterable: doorX >= 0)
     if (b.doorX >= 0) {
-      const dx = Math.floor(b.doorX * TS - camX);
+      const dx = Math.floor(b.doorX * TS);
       drawTileFromSheet(ctx, 7, 48, dx + 2, wallTopY + 14, TS - 4, wallH - 14);
-      const glow = 0.22 + Math.sin(globalTick * 0.08) * 0.08;
-      ctx.fillStyle = `rgba(253, 224, 71, ${glow})`;
-      ctx.fillRect(dx + 8, y + h - 8, TS - 16, 8);
     }
   } else {
-    // Fallback if tileset.png is missing
     const roofH = Math.floor(h * 0.52);
     ctx.fillStyle = b.wall; ctx.fillRect(x + 4, y + roofH, w - 8, h - roofH);
     ctx.fillStyle = b.roof; ctx.fillRect(x, y, w, roofH);
-    const dx = Math.floor(b.doorX * TS - camX);
-    ctx.fillStyle = '#291509'; ctx.fillRect(dx + 6, y + roofH + 10, TS - 12, h - roofH - 10);
+    if (b.doorX >= 0) {
+      const dx = Math.floor(b.doorX * TS);
+      ctx.fillStyle = '#291509'; ctx.fillRect(dx + 6, y + roofH + 10, TS - 12, h - roofH - 10);
+    }
   }
 
-  // Animated Chimney Smoke / Cross / Flag
   if (b.chimney) {
     const cx = x + w - 34, cy = y - 12;
     ctx.fillStyle = '#475569'; ctx.fillRect(cx, cy, 16, 20);
     ctx.fillStyle = '#334155'; ctx.fillRect(cx - 2, cy, 20, 5);
-    const smY = cy - ((globalTick * 0.4) % 24);
-    const smA = Math.max(0, 0.55 - ((globalTick * 0.4) % 24) / 44);
-    ctx.fillStyle = `rgba(226, 232, 240, ${smA})`;
-    ctx.beginPath(); ctx.arc(cx + 8 + Math.sin(globalTick * 0.06) * 5, smY, 7, 0, Math.PI * 2); ctx.fill();
   }
   if (b.cross) { ctx.fillStyle = '#fde047'; ctx.fillRect(x + w / 2 - 3, y - 16, 6, 18); ctx.fillRect(x + w / 2 - 9, y - 10, 18, 5); }
   if (b.flag) {
     ctx.fillStyle = '#cbd5e1'; ctx.fillRect(x + w / 2 - 2, y - 18, 3, 18);
-    ctx.fillStyle = '#ef4444'; ctx.fillRect(x + w / 2 + 1, y - 18, 18, 10 + Math.sin(globalTick * 0.12) * 1.5);
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(x + w / 2 + 1, y - 18, 18, 10);
   }
 
-  // Signboard
   ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'; ctx.fillRect(x + w / 2 - 74, y + 14, 148, 22);
   ctx.strokeStyle = '#d4b475'; ctx.lineWidth = 1.5; ctx.strokeRect(x + w / 2 - 74, y + 14, 148, 22);
   ctx.fillStyle = '#fde68a'; ctx.font = 'bold 11.5px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText(b.label, x + w / 2, y + 29);
 }
 
-function syncCanvasResolution(canvas) {
-  const rect = canvas.getBoundingClientRect();
-  if (!rect.width || !rect.height) return { W: canvas.width, H: canvas.height, dpr: 1 };
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const targetW = Math.round(rect.width * dpr);
-  const targetH = Math.round(rect.height * dpr);
-  if (canvas.width !== targetW || canvas.height !== targetH) {
-    canvas.width = targetW;
-    canvas.height = targetH;
-  }
-  return { W: rect.width, H: rect.height, dpr };
-}
-
-function drawMapCanvas() {
-  const canvas = document.getElementById('map-canvas');
-  const ctx = canvas.getContext('2d');
-  const map = MAPS[mapState.mapId];
-  const { W, H, dpr } = syncCanvasResolution(canvas);
-  ctx.save();
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const TS = (W < 520) ? 44 : TILE_SIZE;
-
-  let camX = mapState.px * TS - W / 2;
-  let camY = mapState.py * TS - H / 2;
-  if (map.w * TS > W) camX = Math.max(0, Math.min(map.w * TS - W, camX));
-  else camX = (map.w * TS - W) / 2;
-  if (map.h * TS > H) camY = Math.max(0, Math.min(map.h * TS - H, camY));
-  else camY = (map.h * TS - H) / 2;
-
+function buildMapBgCache(map, TS) {
+  const c = document.createElement('canvas');
+  c.width = map.w * TS;
+  c.height = map.h * TS;
+  const ctx = c.getContext('2d');
   ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = map.isInterior ? '#05070e' : '#0b1528';
-  ctx.fillRect(0, 0, W, H);
 
-  // 1. Draw Ground & Interior Tiles (using images/tileset.png when loaded!)
+  // 1. Static Ground & Walls
   for (let y = 0; y < map.h; y++) {
     for (let x = 0; x < map.w; x++) {
-      const sx = Math.floor(x * TS - camX);
-      const sy = Math.floor(y * TS - camY);
-      if (sx < -TS || sy < -TS || sx > W || sy > H) continue;
+      const sx = x * TS, sy = y * TS;
       const ch = map.tiles[y][x];
-
       if (ch === '~') {
         ctx.fillStyle = map.isTown ? '#1e3a5f' : '#0284c7';
         ctx.fillRect(sx, sy, TS, TS);
-        const wave = Math.sin(globalTick * 0.05 + x * 0.7 + y) * 4;
-        ctx.fillStyle = map.isTown ? 'rgba(241, 245, 249, 0.28)' : 'rgba(186, 230, 253, 0.35)';
-        ctx.beginPath(); ctx.ellipse(sx + 26 + wave, sy + 26, 20, 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = map.isTown ? 'rgba(241, 245, 249, 0.22)' : 'rgba(186, 230, 253, 0.3)';
+        ctx.beginPath(); ctx.ellipse(sx + TS * 0.5, sy + TS * 0.5, TS * 0.36, TS * 0.14, 0, 0, Math.PI * 2); ctx.fill();
       } else if (ch === '.' || ch === 'B' || ch === 'O') {
         if (TILESET._loaded) {
-          // Row 0 Col 4 (dirt road) for field, or stone cobble for town
           drawTileFromSheet(ctx, map.isTown ? 5 : 4, 0, sx, sy, TS, TS);
           if (map.isTown) {
             ctx.fillStyle = 'rgba(71, 85, 105, 0.28)'; ctx.fillRect(sx, sy, TS, TS);
@@ -2547,10 +2528,8 @@ function drawMapCanvas() {
           ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.strokeRect(sx, sy, TS, TS);
         }
       } else if (ch === ',') {
-        if (TILESET._loaded) {
-          // Single uniform grass tile (Col 0, Row 0) - no checkerboard, no broken tree parts!
-          drawTileFromSheet(ctx, 0, 0, sx, sy, TS, TS);
-        } else {
+        if (TILESET._loaded) drawTileFromSheet(ctx, 0, 0, sx, sy, TS, TS);
+        else {
           ctx.fillStyle = '#2d6a4f'; ctx.fillRect(sx, sy, TS, TS);
           ctx.fillStyle = '#40916c'; ctx.fillRect(sx + 8, sy + 10, 6, 4); ctx.fillRect(sx + 30, sy + 32, 6, 4);
         }
@@ -2573,9 +2552,8 @@ function drawMapCanvas() {
         ctx.fillStyle = '#451a03';
         ctx.fillRect(sx, sy + 10, TS, 2); ctx.fillRect(sx, sy + 26, TS, 2); ctx.fillRect(sx, sy + 42, TS, 2);
       } else if (ch === '#') {
-        if (TILESET._loaded) {
-          drawTileFromSheet(ctx, 1, map.isInterior ? 46 : 56, sx, sy, TS, TS);
-        } else {
+        if (TILESET._loaded) drawTileFromSheet(ctx, 1, map.isInterior ? 46 : 56, sx, sy, TS, TS);
+        else {
           ctx.fillStyle = map.isInterior ? '#334155' : (map.id === '1-3' ? '#1e1b4b' : '#334155');
           ctx.fillRect(sx, sy, TS, TS);
           ctx.fillStyle = '#1e293b'; ctx.fillRect(sx + 4, sy + 4, TS - 8, TS - 8);
@@ -2589,7 +2567,7 @@ function drawMapCanvas() {
         ctx.fillRect(sx, sy, TS, TS);
         if (map.theme === 'forge') {
           ctx.fillStyle = '#334155'; ctx.fillRect(sx + 4, sy + 4, TS - 8, TS - 8);
-          ctx.fillStyle = (globalTick % 12 < 6) ? '#f97316' : '#facc15'; ctx.fillRect(sx + 12, sy + 14, TS - 24, TS - 22);
+          ctx.fillStyle = '#f97316'; ctx.fillRect(sx + 12, sy + 14, TS - 24, TS - 22);
         } else if (map.theme === 'temple') {
           ctx.fillStyle = '#e2e8f0'; ctx.fillRect(sx + 4, sy + 6, TS - 8, TS - 10);
           ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(sx + TS / 2, sy + TS / 2, 10, 0, Math.PI * 2); ctx.fill();
@@ -2603,8 +2581,7 @@ function drawMapCanvas() {
         }
       } else if (ch === 'T') {
         if (TILESET._loaded) {
-          drawTileFromSheet(ctx, 0, 0, sx, sy, TS, TS); // Grass base
-          // Clean 1x1 Pipoya bush/tree-crown base (Row 5 Col 0/1) for seamless forest edge without clipping
+          drawTileFromSheet(ctx, 0, 0, sx, sy, TS, TS);
           drawTileFromSheet(ctx, (x + y) % 2 === 0 ? 0 : 1, 5, sx, sy, TS, TS);
         } else {
           ctx.fillStyle = '#1b4332'; ctx.fillRect(sx, sy, TS, TS);
@@ -2615,39 +2592,101 @@ function drawMapCanvas() {
     }
   }
 
-  // 1.5. Draw full 2x2 Pipoya Tall Trees cleanly on forest tiles (no clipping/overlapping bugs)
+  // 2. Full 2x2 Pipoya Trees
   if (TILESET._loaded && !map.isInterior) {
     for (let y = 0; y < map.h; y++) {
       for (let x = 0; x < map.w; x++) {
         if (map.tiles[y][x] === 'T' && (x % 2 === 0) && (y % 2 === 0)) {
-          const sx = Math.floor(x * TS - camX);
-          const sy = Math.floor(y * TS - camY);
-          if (sx < -TS * 2 || sy < -TS * 2 || sx > W + TS || sy > H + TS) continue;
-          const treeCol = ((x + y) % 4 === 0) ? 0 : 2; // Light green or deep green tree (Row 1-2, 2x2)
-          drawTileFromSheet(ctx, treeCol, 1, sx, sy - Math.floor(TS * 0.25), TS * 2, TS * 2, 2, 2);
+          const treeCol = ((x + y) % 4 === 0) ? 0 : 2;
+          drawTileFromSheet(ctx, treeCol, 1, x * TS, y * TS - Math.floor(TS * 0.25), TS * 2, TS * 2, 2, 2);
         }
       }
     }
   }
 
-  // 2. Draw Detailed Town Buildings
-  if (map.buildings) map.buildings.forEach(b => drawDetailedBuilding(ctx, b, camX, camY));
+  // 3. Static Buildings
+  if (map.buildings) map.buildings.forEach(b => drawStaticBuildingToCache(ctx, b, TS));
 
-  // 3. Draw Signs
+  // 4. Static Signs
   if (map.signs) {
     map.signs.forEach(sg => {
-      const sx = Math.floor(sg.x * TS - camX + TS / 2);
-      const sy = Math.floor(sg.y * TS - camY + 14);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'; ctx.fillRect(sx - 60, sy - 12, 120, 20);
-      ctx.strokeStyle = '#d4b475'; ctx.lineWidth = 1; ctx.strokeRect(sx - 60, sy - 12, 120, 20);
+      const sx = Math.floor(sg.x * TS + TS / 2);
+      const sy = Math.floor(sg.y * TS + 14);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'; ctx.fillRect(sx - 64, sy - 12, 128, 20);
+      ctx.strokeStyle = '#d4b475'; ctx.lineWidth = 1; ctx.strokeRect(sx - 64, sy - 12, 128, 20);
       ctx.fillStyle = '#fde68a'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(sg.text, sx, sy + 2);
     });
   }
 
-  // 4. Depth-sorted Entities
+  MAP_BG_CACHE = { mapId: map.id, ts: TS, tilesetLoaded: TILESET._loaded, canvas: c };
+}
+
+function drawMapCanvas() {
+  const canvas = document.getElementById('map-canvas');
+  const ctx = canvas.getContext('2d');
+  const map = MAPS[mapState.mapId];
+  const { W, H, dpr } = syncCanvasResolution(canvas, false);
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const TS = (W < 520) ? 44 : TILE_SIZE;
+
+  // Rebuild static map cache ONLY when map/TS/tileset changes (1 time instead of 60 times/sec!)
+  if (!MAP_BG_CACHE.canvas || MAP_BG_CACHE.mapId !== map.id || MAP_BG_CACHE.ts !== TS || MAP_BG_CACHE.tilesetLoaded !== TILESET._loaded) {
+    buildMapBgCache(map, TS);
+  }
+
+  let camX = mapState.px * TS - W / 2;
+  let camY = mapState.py * TS - H / 2;
+  if (map.w * TS > W) camX = Math.max(0, Math.min(map.w * TS - W, camX));
+  else camX = (map.w * TS - W) / 2;
+  if (map.h * TS > H) camY = Math.max(0, Math.min(map.h * TS - H, camY));
+  else camY = (map.h * TS - H) / 2;
+
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = map.isInterior ? '#05070e' : '#0b1528';
+  ctx.fillRect(0, 0, W, H);
+
+  // 1. Blit visible slice of pre-rendered map in a SINGLE drawImage call!
+  const srcX = Math.max(0, Math.floor(camX));
+  const srcY = Math.max(0, Math.floor(camY));
+  const dstX = Math.max(0, Math.floor(-camX));
+  const dstY = Math.max(0, Math.floor(-camY));
+  const copyW = Math.min(MAP_BG_CACHE.canvas.width - srcX, W - dstX);
+  const copyH = Math.min(MAP_BG_CACHE.canvas.height - srcY, H - dstY);
+  if (copyW > 0 && copyH > 0) {
+    ctx.drawImage(MAP_BG_CACHE.canvas, srcX, srcY, copyW, copyH, dstX, dstY, copyW, copyH);
+  }
+
+  // 2. Lightweight visible-only building animations (door glow & chimney smoke)
+  if (map.buildings) {
+    const glow = 0.22 + Math.sin(globalTick * 0.08) * 0.08;
+    for (const b of map.buildings) {
+      const bx = b.x * TS - camX, by = b.y * TS - camY, bw = b.w * TS, bh = b.h * TS;
+      if (bx + bw < -40 || by + bh < -40 || bx > W + 40 || by > H + 40) continue;
+      if (b.doorX >= 0) {
+        const dx = Math.floor(b.doorX * TS - camX);
+        ctx.fillStyle = `rgba(253, 224, 71, ${glow})`;
+        ctx.fillRect(dx + 8, Math.floor(by + bh - 8), TS - 16, 8);
+      }
+      if (b.chimney) {
+        const cx = bx + bw - 34, cy = by - 12;
+        const smY = cy - ((globalTick * 0.4) % 24);
+        const smA = Math.max(0, 0.55 - ((globalTick * 0.4) % 24) / 44);
+        ctx.fillStyle = `rgba(226, 232, 240, ${smA})`;
+        ctx.beginPath(); ctx.arc(cx + 8 + Math.sin(globalTick * 0.06) * 5, smY, 7, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
+  // 3. Depth-sorted Entities (with viewport culling!)
   const drawables = [];
-  map.objects.forEach(obj => { if (!isObjectHidden(obj)) drawables.push({ y: obj.y, kind: 'obj', obj }); });
+  for (const obj of map.objects) {
+    if (isObjectHidden(obj)) continue;
+    const osx = obj.x * TS - camX, osy = obj.y * TS - camY;
+    if (osx < -80 || osy < -90 || osx > W + 80 || osy > H + 90) continue;
+    drawables.push({ y: obj.y, kind: 'obj', obj });
+  }
   for (let i = state.party.length - 1; i >= 1; i--) {
     const tIdx = Math.min(mapState.trail.length - 1, i * 11);
     const pt = mapState.trail[tIdx];
@@ -2658,7 +2697,7 @@ function drawMapCanvas() {
 
   const nearTarget = findNearestInteractable();
 
-  drawables.forEach(d => {
+  for (const d of drawables) {
     if (d.kind === 'member') {
       const sx = Math.floor(d.x * TS - camX), sy = Math.floor(d.y * TS - camY);
       ctx.fillStyle = 'rgba(0,0,0,0.36)'; ctx.beginPath(); ctx.ellipse(sx, sy + 4, 16, 5.5, 0, 0, Math.PI * 2); ctx.fill();
@@ -2670,7 +2709,7 @@ function drawMapCanvas() {
       const obj = d.obj;
       const sx = Math.floor(obj.x * TS - camX), sy = Math.floor(obj.y * TS - camY);
       if ((obj.type === 'chest' || obj.type === 'gather') && state.openedObjects[obj.id]) {
-        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(sx - 12, sy - 8, 24, 12); return;
+        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(sx - 12, sy - 8, 24, 12); continue;
       }
       ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.beginPath(); ctx.ellipse(sx, sy + 4, obj.type === 'boss' ? 22 : 14, 6, 0, 0, Math.PI * 2); ctx.fill();
       const f = (globalTick % 36 < 18) ? 0 : 1;
@@ -2701,7 +2740,7 @@ function drawMapCanvas() {
         ctx.fillText(obj.name || obj.label, sx, sy - szH - 9);
       }
     }
-  });
+  }
 
   if (map.id === 'town') {
     let targetDoor = null;
@@ -2710,9 +2749,11 @@ function drawMapCanvas() {
     if (targetDoor) {
       const dx = Math.floor(targetDoor.x * TS - camX);
       const dy = Math.floor(targetDoor.y * TS - camY) + Math.sin(globalTick * 0.15) * 5;
-      ctx.fillStyle = '#fde047'; ctx.font = '900 18px sans-serif'; ctx.textAlign = 'center';
-      ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
-      ctx.strokeText('▼ IN', dx, dy); ctx.fillText('▼ IN', dx, dy);
+      if (dx > -40 && dx < W + 40 && dy > -40 && dy < H + 40) {
+        ctx.fillStyle = '#fde047'; ctx.font = '900 18px sans-serif'; ctx.textAlign = 'center';
+        ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+        ctx.strokeText('▼ IN', dx, dy); ctx.fillText('▼ IN', dx, dy);
+      }
     }
   }
 
@@ -2966,7 +3007,7 @@ function startBattle(enemyKeys, isBoss, bossObjId = null) {
   joy.active = false; joy.vx = 0; joy.vy = 0;
   mapState.keys = { up: false, down: false, left: false, right: false };
   document.getElementById('map-screen').style.display = 'none';
-  document.getElementById('battle-screen').style.display = 'flex';
+  document.getElementById('battle-screen').style.display = 'flex'; CANVAS_METRICS.dirty = true;
 
   const enemies = enemyKeys.map((k, idx) => {
     const base = JSON.parse(JSON.stringify(ENEMIES[k]));
@@ -3208,7 +3249,7 @@ function applyDamageToMember(idx, dmg) {
 function tryEscape() {
   if (battleState.isBoss) { addBattleLog('ボス戦からは逃げられない！'); return; }
   battleState.busy = true;
-  if (Math.random() < 0.72) { addBattleLog('うまく逃げ切った！'); setTimeout(() => { battleState = null; document.getElementById('battle-screen').style.display = 'none'; document.getElementById('map-screen').style.display = 'block'; }, 400); }
+  if (Math.random() < 0.72) { addBattleLog('うまく逃げ切った！'); setTimeout(() => { battleState = null; document.getElementById('battle-screen').style.display = 'none'; document.getElementById('map-screen').style.display = 'block'; CANVAS_METRICS.dirty = true; }, 400); }
   else { addBattleLog('回り込まれて逃げられなかった！'); setTimeout(nextTurn, 420); }
 }
 
@@ -3259,7 +3300,7 @@ function endBattleVictory() {
 function finishBattleModal(wasBoss, bossKey) {
   closeModal(); battleState = null;
   document.getElementById('battle-screen').style.display = 'none';
-  document.getElementById('map-screen').style.display = 'block';
+  document.getElementById('map-screen').style.display = 'block'; CANVAS_METRICS.dirty = true;
   if (wasBoss && bossKey === 'boss_griffon') {
     startDialogue([
       { speaker: 'アレン', img: 'allen', text: '見ろよ、グリフォンから黒い霧が抜けて……本来の白銀の翼に戻った！' },
@@ -3279,7 +3320,7 @@ function endBattleDefeat() {
 function drawBattleCanvas() {
   const canvas = document.getElementById('battle-canvas');
   const ctx = canvas.getContext('2d');
-  const { W, H, dpr } = syncCanvasResolution(canvas);
+  const { W, H, dpr } = syncCanvasResolution(canvas, true);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const area = MAPS[battleState.areaId] || MAPS['1-1'];
 
