@@ -556,7 +556,7 @@
 <div id="game-wrapper">
   <!-- Top Bar -->
   <div id="top-bar">
-    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v5.0</small></div>
+    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v5.1</small></div>
     <div class="top-stats">
       <span class="badge" id="hdr-loc">タイトル</span>
       <span class="badge" id="hdr-gold">500 G</span>
@@ -585,7 +585,7 @@
         <button class="btn-primary" onclick="startNewGame()">はじめから（オープニングへ）</button>
         <button class="btn-primary" id="btn-continue" style="background:#1e293b; border-color:#64748b;" onclick="loadGame()">つづきから</button>
       </div>
-      <div class="credit-text">v5.0 / MapChip: Pipoya</div>
+      <div class="credit-text">v5.1 / MapChip: Pipoya</div>
     </div>
 
     <!-- Opening Cutscene / Video Screen -->
@@ -618,7 +618,8 @@
         <div class="hud-box" id="town-warp-box" style="display:none;">
           <button class="btn-sm" style="background:#0f766e; border-color:#5eead4;" onclick="openTownWarpModal()">📍 街の地図</button>
         </div>
-        <div class="hud-box" id="field-return-box" style="display:none;">
+        <div class="hud-box" id="field-return-box" style="display:none; display:flex; gap:6px;">
+          <button class="btn-sm" id="btn-to-world" style="background:#047857; border-color:#6ee7b7;" onclick="enterMap('world_1', undefined, undefined, true)">🌍 ワールドマップ</button>
           <button class="btn-sm" style="background:#334155; border-color:#94a3b8;" onclick="warpToTown()">⚓ ルミナへ帰還</button>
         </div>
       </div>
@@ -768,6 +769,19 @@ TILESET.src = 'images/tileset.png';
 TILESET._loaded = false;
 TILESET.onload = () => { TILESET._loaded = true; };
 TILESET.onerror = () => { TILESET._loaded = false; };
+
+const WORLD_TILESET = new Image();
+WORLD_TILESET.src = 'images/world_tileset.png';
+WORLD_TILESET._loaded = false;
+WORLD_TILESET.onload = () => { WORLD_TILESET._loaded = true; };
+WORLD_TILESET.onerror = () => { WORLD_TILESET._loaded = false; };
+
+function drawWorldTile(ctx, col, row, dx, dy, dw, dh, sw = 1, sh = 1) {
+  if (!WORLD_TILESET._loaded) return false;
+  const unit = Math.round(WORLD_TILESET.naturalWidth / 8);
+  ctx.drawImage(WORLD_TILESET, col * unit, row * unit, unit * sw, unit * sh, dx, dy, dw, dh);
+  return true;
+}
 
 // 16-bit JRPG Party Overworld Sprite Sheet (4x4 grid, auto-removes white JPG background per cell)
 let PARTY_SHEET_CLEAN = null;
@@ -1691,6 +1705,74 @@ const MAPS = {
       { id: 'npc_scholar2', type: 'npc', x: 9.5, y: 5.2, sprite: 'npc_noah',  name: '旅の記録官' }
     ]
   },
+  world_1: {
+    id: 'world_1', name: '地上ワールドマップ（第1章）', isTown: false, isInterior: false, isWorld: true,
+    w: 48, h: 36, startX: 9.5, startY: 26.5,
+    mobs: ['wolf', 'beetle'],
+    skyTop: '#0ea5e9', skyMid: '#38bdf8', groundCol: '#2d6a4f',
+    tiles: [
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~,,,,,,,,,,,~~,,,,,,,,,,,,,,,,~~~~~~~~~~',
+      '~~~~~~~~~,MM,MM,MM,MM~MM,MM,MM,MM,MM,M~~~~~~~~~~',
+      '~~~~~~~~~,,,M,,,M,,,M~,,M,,,M,,,M,,,M,~~~~~~~~~~',
+      '~~~~~~~~~,,,,,,,,,,,~~,,,,,,,,,MM,,,,,~~~~~~~~~~',
+      '~~~~~~~~~,,,,,,,,,,,~~,,,,,,,,,,M,DDDDDDDDD,~~~~',
+      '~~~~,,,,,,,,,,,,,,,,~,,,,,,,,,,MM,DDDDDDDDD,~~~~',
+      '~~~~,,F,FF,FF,,F,FF,~,,,,,,,,,,,M,DDDDDDDDD,~~~~',
+      '~~~~,,,FF,FF,,,,FF,,~,,,,,.,,,,MM,DDDDDDDDM,~~~~',
+      '~~~~,,FF,FF,F,,FF,F,~,,,,,.,,,,,M,DDDDDDDDD,~~~~',
+      '~~~~,,F,FF,FF,,F,FF,,~,,,,.,,,,MM,DDDDDDDDD,~~~~',
+      '~~~~,,,FF,FF,,,,FF,,,~,,,,.,,,,,M,DDDDDDDDM,~~~~',
+      '~~~~,,FF,FF,F,,,,,,,,~,,,,.,,,,,,,DDDDDDDDD,~~~~',
+      '~~~~,,,,,,,,,,,,,,,,,~,,F,..............DDD,~~~~',
+      '~~~~,,,,,............H.....,FF,,,,DDDDDDDDM,~~~~',
+      '~~~~,,,,,.,,,,,,,,,,,~,,FF,FF,,,,MDDDDDDDDD,~~~~',
+      '~~~~,,,,F.,FF,,,,,,,,~,,F,FF,F,,MMDDDDDDDDD,~~~~',
+      '~~~~,,,FF.FF,,,,,,,,,~,,,FF,FF,,,MDDDDDDDDM,~~~~',
+      '~~~~,,,F,.F,F,,FF,F,,,~,FF,FF,,,MMDDDDDDDDD,~~~~',
+      '~~~~,,,,F.,FF,,F,FF,,,~,,,,,,,,,,MDDDDDDDDD,~~~~',
+      '~~~~,,,FF.FF,,,,FF,,,,~,,,,,,,,,MMDDDDDDDDM,~~~~',
+      '~~~~,,,,,.,,,,,FF,F,,,~~,F,FF,F,,MDDDDDDDDD,~~~~',
+      '~~~~,,,,,.,,,,,F,FF,,,~~,,FF,FF,MM,,,,,~~~~~~~~~',
+      '~~~~,,,,,.,,,,,,,,,,,,~~,FF,FF,,,M,,,,,~~~~~~~~~',
+      '~~~~,,SSSSSSSSS,,,,,,,~~,F,FF,F,MM,,,,,~~~~~~~~~',
+      '~~~~~~SSSSSSSSSSSSSSS,~~,,,,,,,,,,,,,,,~~~~~~~~~',
+      '~~~~~~SSSSSSSSSSSSSSS,~~,,,,,,,,,,,,,,,~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'
+    ],
+    landmarks: [
+      { id: 'lm_camp',  x: 9,  y: 27, w: 1, h: 1, col: 0, row: 10, label: '⛺ 飛空艇キャンプ', toMap: 'town', toX: 39.5, toY: 46.5 },
+      { id: 'lm_1_1',   x: 14, y: 17, w: 1, h: 1, col: 2, row: 2,  label: '🌲 1-1：静寂の緑野', toMap: '1-1' },
+      { id: 'lm_1_2',   x: 26, y: 10, w: 1, h: 2, col: 5, row: 9,  label: '🗼 1-2：沈黙の時計塔', toMap: '1-2', reqFlag: 'bossWolfDefeated', lockMsg: 'まずは西の『1-1：静寂の緑野』のボスを倒そう！' },
+      { id: 'lm_1_3',   x: 38, y: 15, w: 2, h: 2, col: 3, row: 9,  label: '🏰 1-3：大聖堂跡', toMap: '1-3', reqFlag: 'bossGolemDefeated', lockMsg: 'まずは北の『1-2：沈黙の時計塔』のボスを倒そう！' }
+    ],
+    warps: [
+      { x: 14, y: 17, toMap: '1-1' },
+      { x: 26, y: 11, toMap: '1-2', reqFlag: 'bossWolfDefeated', lockMsg: 'まずは西の『1-1：静寂の緑野』のボスを倒そう！' },
+      { x: 38, y: 16, toMap: '1-3', reqFlag: 'bossGolemDefeated', lockMsg: 'まずは北の『1-2：沈黙の時計塔』のボスを倒そう！' },
+      { x: 39, y: 16, toMap: '1-3', reqFlag: 'bossGolemDefeated', lockMsg: 'まずは北の『1-2：沈黙の時計塔』のボスを倒そう！' }
+    ],
+    signs: [
+      { x: 9,  y: 25, text: '⛺ 飛空艇降下キャンプ' },
+      { x: 14, y: 16, text: '🌲 1-1：静寂の緑野' },
+      { x: 26, y: 9,  text: '🗼 1-2：沈黙の時計塔' },
+      { x: 39, y: 14, text: '🏰 1-3：大聖堂跡' }
+    ],
+    objects: [
+      { id: 'npc_camp_crew', type: 'npc', x: 10.5, y: 27.5, sprite: 'npc_guts', name: '飛空艇の乗組員' },
+      { id: 'chest_w1_1', type: 'chest', x: 7.5,  y: 17.5, sprite: 'chest', drops: ['potion', 'iron_ore'], label: '森はずれの補給箱' },
+      { id: 'chest_w1_2', type: 'chest', x: 28.5, y: 23.5, sprite: 'chest', drops: ['ether', 'blue_shard'], label: '川辺の古びた箱' },
+      { id: 'chest_w1_3', type: 'chest', x: 36.5, y: 23.5, sprite: 'chest', drops: ['hipotion', 'light_stone'], label: '荒野の遺物箱' }
+    ]
+  },
   '1-1': {
     id: '1-1', name: 'エリア1-1：静寂の緑野', isTown: false, isInterior: false,
     w: 24, h: 16, startX: 3.5, startY: 13.5,
@@ -2166,7 +2248,8 @@ function enterMap(mapId, sx, sy, withFade = false) {
     document.getElementById('map-screen').style.display = 'block'; CANVAS_METRICS.dirty = true;
     document.getElementById('battle-screen').style.display = 'none';
     document.getElementById('hdr-loc').textContent = m.name;
-    document.getElementById('field-return-box').style.display = m.isTown ? 'none' : 'block';
+    document.getElementById('field-return-box').style.display = m.isTown ? 'none' : 'flex';
+    document.getElementById('btn-to-world').style.display = (!m.isTown && !m.isWorld) ? 'inline-block' : 'none';
     document.getElementById('town-warp-box').style.display = (mapId === 'town') ? 'block' : 'none';
     updateHeaderAndParty();
     updateQuestBanner();
@@ -2195,7 +2278,7 @@ function isPointWalkable(map, x, y) {
     const tx = Math.floor(px), ty = Math.floor(py);
     if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return false;
     const ch = map.tiles[ty][tx];
-    if (['~', '#', 'B', 'T', 'C', 'A'].includes(ch)) return false;
+    if (['~', '#', 'B', 'T', 'C', 'A', 'M'].includes(ch)) return false;
   }
   for (const obj of map.objects) {
     if (isObjectHidden(obj)) continue;
@@ -2248,7 +2331,12 @@ function updatePlayerMovement() {
         const tx = Math.floor(mapState.px), ty = Math.floor(mapState.py);
         const warp = map.warps.find(w => w.x === tx && w.y === ty);
         if (warp) {
-          if (!warp.isExit || vy > 0.25) {
+          if (warp.reqFlag && !state.flags[warp.reqFlag]) {
+            if (mapState.warpCooldown === 0) {
+              showToast(warp.lockMsg || 'まだここには入れないようだ');
+              mapState.warpCooldown = 45;
+            }
+          } else if (!warp.isExit || vy > 0.25) {
             enterMap(warp.toMap, warp.toX, warp.toY, true);
             return;
           }
@@ -2378,6 +2466,10 @@ function handleObjectInteraction(obj) {
     { speaker: '古文書館の館長', pixel: 'npc_hermes', text: '不思議なことに、500年前の大戦の記録だけが不自然に欠落しておるのじゃ……まるで何者かに書き換えられたようにな。' }
   ]); return; }
   if (obj.id === 'npc_bookworm') { startDialogue([{ speaker: '歴史研究家', pixel: 'npc_noah', text: '地上の『沈黙の時計塔』や『大聖堂跡』に、失われた歴史の真実が眠っているはずです……！' }]); return; }
+  if (obj.id === 'npc_camp_crew') { startDialogue([
+    { speaker: '飛空艇の乗組員', pixel: 'npc_guts', text: 'ここが地上の降下キャンプだ！ 道なりに北へ進めば『エリア1-1：静寂の緑野』、川を渡れば『時計塔』、東の峠を越えれば『大聖堂跡』があるぜ！' },
+    { speaker: '飛空艇の乗組員', pixel: 'npc_guts', text: 'ルミナへ戻りたくなったら、右上の『⚓ ルミナへ帰還』ボタンでいつでも飛空艇を呼べるからな！' }
+  ]); return; }
 
   if (obj.type === 'pico_event') {
     startDialogue([
@@ -2415,7 +2507,7 @@ function handleObjectInteraction(obj) {
   }
 }
 
-// ==================== CHUNK-CACHED 60FPS MAP RENDERER (v5.0) ====================
+// ==================== CHUNK-CACHED 60FPS MAP RENDERER (v5.1) ====================
 const CHUNK_TILES = 16; // 16x16 tiles per chunk (~704x704px) -> always stays well under iOS Safari GPU texture limits!
 let CHUNK_CACHE = { mapId: null, ts: 0, tilesetLoaded: false, chunks: {} };
 let CANVAS_METRICS = { mapW: 0, mapH: 0, btlW: 0, btlH: 0, dpr: 1, dirty: true };
@@ -2526,6 +2618,56 @@ function getOrBuildChunk(map, TS, cx, cy) {
   c.height = ch;
   const ctx = c.getContext('2d');
   ctx.imageSmoothingEnabled = false;
+
+  // 0. Dedicated World Map Renderer (uses images/world_tileset.png)
+  if (map.isWorld) {
+    for (let y = ty0; y < ty1; y++) {
+      for (let x = tx0; x < tx1; x++) {
+        const sx = x * TS - offX, sy = y * TS - offY;
+        const tile = map.tiles[y][x];
+        if (tile === '~') {
+          if (!drawWorldTile(ctx, 3, 0, sx, sy, TS, TS)) { ctx.fillStyle = '#0369a1'; ctx.fillRect(sx, sy, TS, TS); }
+        } else if (tile === 'S') {
+          if (!drawWorldTile(ctx, 6, 0, sx, sy, TS, TS)) { ctx.fillStyle = '#d6b98c'; ctx.fillRect(sx, sy, TS, TS); }
+        } else if (tile === 'D') {
+          if (!drawWorldTile(ctx, 5, 0, sx, sy, TS, TS)) { ctx.fillStyle = '#78716c'; ctx.fillRect(sx, sy, TS, TS); }
+        } else if (tile === '.') {
+          if (!drawWorldTile(ctx, 0, 0, sx, sy, TS, TS)) { ctx.fillStyle = '#2d6a4f'; ctx.fillRect(sx, sy, TS, TS); }
+          if (!drawWorldTile(ctx, 1, 0, sx, sy, TS, TS)) { ctx.fillStyle = '#a68a64'; ctx.fillRect(sx + 6, sy + 6, TS - 12, TS - 12); }
+        } else if (tile === 'H') {
+          if (!drawWorldTile(ctx, 3, 0, sx, sy, TS, TS)) { ctx.fillStyle = '#0369a1'; ctx.fillRect(sx, sy, TS, TS); }
+          if (!drawWorldTile(ctx, 0, 3, sx, sy, TS, TS)) { ctx.fillStyle = '#92400e'; ctx.fillRect(sx, sy + 6, TS, TS - 12); }
+        } else if (tile === 'F') {
+          if (!drawWorldTile(ctx, 0, 0, sx, sy, TS, TS)) { ctx.fillStyle = '#2d6a4f'; ctx.fillRect(sx, sy, TS, TS); }
+          if (!drawWorldTile(ctx, 2, 0, sx, sy, TS, TS)) { ctx.fillStyle = '#14532d'; ctx.fillRect(sx + 4, sy + 4, TS - 8, TS - 8); }
+        } else if (tile === 'M') {
+          if (!drawWorldTile(ctx, 0, 0, sx, sy, TS, TS)) { ctx.fillStyle = '#2d6a4f'; ctx.fillRect(sx, sy, TS, TS); }
+          if (!drawWorldTile(ctx, 7, 0, sx, sy, TS, TS)) { ctx.fillStyle = '#57534e'; ctx.fillRect(sx + 4, sy + 4, TS - 8, TS - 8); }
+        } else {
+          if (!drawWorldTile(ctx, 0, 0, sx, sy, TS, TS)) { ctx.fillStyle = '#2d6a4f'; ctx.fillRect(sx, sy, TS, TS); }
+        }
+      }
+    }
+    if (map.landmarks) {
+      for (const lm of map.landmarks) {
+        if (lm.x + lm.w < tx0 - 1 || lm.x > tx1 + 1 || lm.y + lm.h < ty0 - 1 || lm.y > ty1 + 1) continue;
+        drawWorldTile(ctx, lm.col, lm.row, lm.x * TS - offX, lm.y * TS - offY, lm.w * TS, lm.h * TS, lm.w, lm.h);
+      }
+    }
+    if (map.signs) {
+      for (const sg of map.signs) {
+        if (sg.x < tx0 - 2 || sg.x > tx1 + 2 || sg.y < ty0 - 1 || sg.y > ty1 + 1) continue;
+        const sx = Math.floor(sg.x * TS - offX + TS / 2);
+        const sy = Math.floor(sg.y * TS - offY + 14);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'; ctx.fillRect(sx - 68, sy - 12, 136, 20);
+        ctx.strokeStyle = '#d4b475'; ctx.lineWidth = 1; ctx.strokeRect(sx - 68, sy - 12, 136, 20);
+        ctx.fillStyle = '#fde68a'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(sg.text, sx, sy + 2);
+      }
+    }
+    CHUNK_CACHE.chunks[key] = c;
+    return c;
+  }
 
   // 1. Ground & Walls inside this chunk
   for (let y = ty0; y < ty1; y++) {
@@ -2660,8 +2802,9 @@ function drawMapCanvas() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const TS = (W < 520) ? 44 : TILE_SIZE;
 
-  if (CHUNK_CACHE.mapId !== map.id || CHUNK_CACHE.ts !== TS || CHUNK_CACHE.tilesetLoaded !== TILESET._loaded) {
-    CHUNK_CACHE = { mapId: map.id, ts: TS, tilesetLoaded: TILESET._loaded, chunks: {} };
+  const curTsReady = map.isWorld ? WORLD_TILESET._loaded : TILESET._loaded;
+  if (CHUNK_CACHE.mapId !== map.id || CHUNK_CACHE.ts !== TS || CHUNK_CACHE.tilesetLoaded !== curTsReady) {
+    CHUNK_CACHE = { mapId: map.id, ts: TS, tilesetLoaded: curTsReady, chunks: {} };
   }
 
   let camX = mapState.px * TS - W / 2;
@@ -2854,7 +2997,9 @@ function openDockMenuModal() {
   const f = state.flags;
   openModal('⛵ 飛空艇ドック（整備士ガッツ）', `
     <div style="font-size:12px; color:#38bdf8; margin-bottom:10px;">整備士ガッツ：「おっ、地上への降下か？ それとも補給やピコのおやつか？」</div>
-    <div class="list-card"><div><strong>エリア1-1：静寂の緑野</strong> <span class="badge">推奨 Lv.1〜5</span><br><small style="color:#94a3b8;">最初の地上フィールド。結晶スライム『ピコ』との出会いと中ボス『黒晶の牙狼』</small></div><button class="btn-sm" style="background:#b45309;" onclick="closeModal(); enterMap('1-1', undefined, undefined, true);">降下する</button></div>
+    <div class="list-card" style="border-color:#6ee7b7; background:rgba(6,78,59,0.35);"><div><strong style="color:#6ee7b7;">🌍 地上ワールドマップへ降下する（おすすめ）</strong><br><small style="color:#cbd5e1;">広大な地上世界を歩いて探索し、エリア1-1〜1-3へ直接向かいます！</small></div><button class="btn-sm" style="background:#059669; border-color:#6ee7b7;" onclick="closeModal(); enterMap('world_1', 9.5, 26.5, true);">ワールドへ降下</button></div>
+    <div style="font-size:11px; color:#94a3b8; margin:6px 0 4px;">▼ 各エリアへ直接ファストトラベル</div>
+    <div class="list-card"><div><strong>エリア1-1：静寂の緑野</strong> <span class="badge">推奨 Lv.1〜5</span><br><small style="color:#94a3b8;">最初の地上フィールド。結晶スライム『ピコ』との出会いと中ボス『黒晶の牙狼』</small></div><button class="btn-sm" style="background:#b45309;" onclick="closeModal(); enterMap('1-1', undefined, undefined, true);">直接降下</button></div>
     <div class="list-card"><div><strong>エリア1-2：沈黙の時計塔</strong> <span class="badge">推奨 Lv.5〜9</span><br><small style="color:#94a3b8;">500年前の古代遺跡。中ボス『旧文明の守護機兵』が眠る</small></div><button class="btn-sm" style="background:#b45309;" ${f.bossWolfDefeated?'':'disabled'} onclick="closeModal(); enterMap('1-2', undefined, undefined, true);">${f.bossWolfDefeated?'降下する':'1-1ボス撃破で解放'}</button></div>
     <div class="list-card"><div><strong>エリア1-3：大聖堂跡・霧の祭壇</strong> <span class="badge">推奨 Lv.9〜12</span><br><small style="color:#94a3b8;">第1章クライマックス。ボス『瘴翼のグリフォン』との決戦</small></div><button class="btn-sm" style="background:#b45309;" ${f.bossGolemDefeated?'':'disabled'} onclick="closeModal(); enterMap('1-3', undefined, undefined, true);">${f.bossGolemDefeated?'降下する':'1-2ボス撃破で解放'}</button></div>
     <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="openShopModal()">🧪 雑貨屋・防具購入 ＆ ピコ魔石給餌へ</button></div>
