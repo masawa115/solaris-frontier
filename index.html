@@ -556,7 +556,7 @@
 <div id="game-wrapper">
   <!-- Top Bar -->
   <div id="top-bar">
-    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v4.9</small></div>
+    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v5.0</small></div>
     <div class="top-stats">
       <span class="badge" id="hdr-loc">タイトル</span>
       <span class="badge" id="hdr-gold">500 G</span>
@@ -585,7 +585,7 @@
         <button class="btn-primary" onclick="startNewGame()">はじめから（オープニングへ）</button>
         <button class="btn-primary" id="btn-continue" style="background:#1e293b; border-color:#64748b;" onclick="loadGame()">つづきから</button>
       </div>
-      <div class="credit-text">v4.9 / MapChip: Pipoya</div>
+      <div class="credit-text">v5.0 / MapChip: Pipoya</div>
     </div>
 
     <!-- Opening Cutscene / Video Screen -->
@@ -680,12 +680,20 @@ const ASSET_KEYS = [
   'wolf', 'beetle', 'automata', 'ghost', 'gargoyle',
   'bg_1-1', 'bg_1-2', 'bg_1-3'
 ];
-function stripWhiteBgGrid(img, cols, rows) {
-  const W = img.naturalWidth, H = img.naturalHeight;
+function stripWhiteBgGrid(img, cols, rows, maxCellSize = 0) {
+  let W = img.naturalWidth, H = img.naturalHeight;
+  if (maxCellSize > 0) {
+    const curCell = Math.max(W / cols, H / rows);
+    if (curCell > maxCellSize) {
+      const sc = maxCellSize / curCell;
+      W = Math.max(cols, Math.round(W * sc));
+      H = Math.max(rows, Math.round(H * sc));
+    }
+  }
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(img, 0, 0);
+  g.drawImage(img, 0, 0, W, H);
   const imgData = g.getImageData(0, 0, W, H);
   const d = imgData.data;
   if (d[3] < 10) return c;
@@ -742,7 +750,7 @@ ASSET_KEYS.forEach(key => {
     im.onload = () => {
       let finalSrc = im;
       if (!BG_KEYS.has(key)) {
-        try { finalSrc = stripWhiteBgGrid(im, 1, 1); } catch (e) { finalSrc = im; }
+        try { finalSrc = stripWhiteBgGrid(im, 1, 1, 360); } catch (e) { finalSrc = im; }
       }
       entry.img = finalSrc;
       entry.naturalWidth = finalSrc.width || im.naturalWidth;
@@ -828,7 +836,7 @@ function loadPartySheet() {
   img.crossOrigin = 'anonymous';
   img.src = PARTY_SHEET_URLS[partySheetTryIdx];
   img.onload = () => {
-    try { PARTY_SHEET_CLEAN = stripWhiteBgPerCell(img); }
+    try { PARTY_SHEET_CLEAN = stripWhiteBgGrid(img, 4, 4, 128); }
     catch (e) { PARTY_SHEET_CLEAN = img; }
   };
   img.onerror = () => {
@@ -857,7 +865,7 @@ function loadNpcSheet() {
   img.crossOrigin = 'anonymous';
   img.src = NPC_SHEET_URLS[npcSheetTryIdx];
   img.onload = () => {
-    try { NPC_SHEET_CLEAN = stripWhiteBgGrid(img, 3, 2); }
+    try { NPC_SHEET_CLEAN = stripWhiteBgGrid(img, 3, 2, 128); }
     catch (e) { NPC_SHEET_CLEAN = img; }
   };
   img.onerror = () => { npcSheetTryIdx++; loadNpcSheet(); };
@@ -2407,8 +2415,9 @@ function handleObjectInteraction(obj) {
   }
 }
 
-// ==================== ULTRA-FAST OFFSCREEN-CACHED MAP RENDERER (v4.9) ====================
-let MAP_BG_CACHE = { mapId: null, ts: 0, tilesetLoaded: false, canvas: null };
+// ==================== CHUNK-CACHED 60FPS MAP RENDERER (v5.0) ====================
+const CHUNK_TILES = 16; // 16x16 tiles per chunk (~704x704px) -> always stays well under iOS Safari GPU texture limits!
+let CHUNK_CACHE = { mapId: null, ts: 0, tilesetLoaded: false, chunks: {} };
 let CANVAS_METRICS = { mapW: 0, mapH: 0, btlW: 0, btlH: 0, dpr: 1, dirty: true };
 
 window.addEventListener('resize', () => { CANVAS_METRICS.dirty = true; });
@@ -2422,8 +2431,8 @@ function syncCanvasResolution(canvas, isBattle = false) {
   }
   const rect = canvas.getBoundingClientRect();
   if (!rect.width || !rect.height) return { W: canvas.width, H: canvas.height, dpr: 1 };
-  // Cap DPR at 1.5 on mobile for crisp pixel art with half the GPU fillrate
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  // Use 1.0 DPR for mobile map (crisp pixel art + 2.25x faster GPU fillrate), 1.5 for battle/desktop
+  const dpr = (!isBattle && rect.width < 820) ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
   const targetW = Math.round(rect.width * dpr);
   const targetH = Math.round(rect.height * dpr);
   if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -2437,9 +2446,9 @@ function syncCanvasResolution(canvas, isBattle = false) {
   return { W: rect.width, H: rect.height, dpr };
 }
 
-function drawStaticBuildingToCache(ctx, b, TS) {
-  const x = Math.floor(b.x * TS);
-  const y = Math.floor(b.y * TS);
+function drawStaticBuildingToChunk(ctx, b, TS, offX, offY) {
+  const x = Math.floor(b.x * TS - offX);
+  const y = Math.floor(b.y * TS - offY);
   const w = b.w * TS;
   const h = b.h * TS;
 
@@ -2469,7 +2478,7 @@ function drawStaticBuildingToCache(ctx, b, TS) {
       }
     }
     if (b.doorX >= 0) {
-      const dx = Math.floor(b.doorX * TS);
+      const dx = Math.floor(b.doorX * TS - offX);
       drawTileFromSheet(ctx, 7, 48, dx + 2, wallTopY + 14, TS - 4, wallH - 14);
     }
   } else {
@@ -2477,7 +2486,7 @@ function drawStaticBuildingToCache(ctx, b, TS) {
     ctx.fillStyle = b.wall; ctx.fillRect(x + 4, y + roofH, w - 8, h - roofH);
     ctx.fillStyle = b.roof; ctx.fillRect(x, y, w, roofH);
     if (b.doorX >= 0) {
-      const dx = Math.floor(b.doorX * TS);
+      const dx = Math.floor(b.doorX * TS - offX);
       ctx.fillStyle = '#291509'; ctx.fillRect(dx + 6, y + roofH + 10, TS - 12, h - roofH - 10);
     }
   }
@@ -2499,24 +2508,36 @@ function drawStaticBuildingToCache(ctx, b, TS) {
   ctx.fillText(b.label, x + w / 2, y + 29);
 }
 
-function buildMapBgCache(map, TS) {
+function getOrBuildChunk(map, TS, cx, cy) {
+  const key = `${cx}_${cy}`;
+  if (CHUNK_CACHE.chunks[key]) return CHUNK_CACHE.chunks[key];
+
+  const tx0 = cx * CHUNK_TILES;
+  const ty0 = cy * CHUNK_TILES;
+  const tx1 = Math.min(map.w, tx0 + CHUNK_TILES);
+  const ty1 = Math.min(map.h, ty0 + CHUNK_TILES);
+  const cw = (tx1 - tx0) * TS;
+  const ch = (ty1 - ty0) * TS;
+  const offX = tx0 * TS;
+  const offY = ty0 * TS;
+
   const c = document.createElement('canvas');
-  c.width = map.w * TS;
-  c.height = map.h * TS;
+  c.width = cw;
+  c.height = ch;
   const ctx = c.getContext('2d');
   ctx.imageSmoothingEnabled = false;
 
-  // 1. Static Ground & Walls
-  for (let y = 0; y < map.h; y++) {
-    for (let x = 0; x < map.w; x++) {
-      const sx = x * TS, sy = y * TS;
-      const ch = map.tiles[y][x];
-      if (ch === '~') {
+  // 1. Ground & Walls inside this chunk
+  for (let y = ty0; y < ty1; y++) {
+    for (let x = tx0; x < tx1; x++) {
+      const sx = x * TS - offX, sy = y * TS - offY;
+      const tile = map.tiles[y][x];
+      if (tile === '~') {
         ctx.fillStyle = map.isTown ? '#1e3a5f' : '#0284c7';
         ctx.fillRect(sx, sy, TS, TS);
         ctx.fillStyle = map.isTown ? 'rgba(241, 245, 249, 0.22)' : 'rgba(186, 230, 253, 0.3)';
         ctx.beginPath(); ctx.ellipse(sx + TS * 0.5, sy + TS * 0.5, TS * 0.36, TS * 0.14, 0, 0, Math.PI * 2); ctx.fill();
-      } else if (ch === '.' || ch === 'B' || ch === 'O') {
+      } else if (tile === '.' || tile === 'B' || tile === 'O') {
         if (TILESET._loaded) {
           drawTileFromSheet(ctx, map.isTown ? 5 : 4, 0, sx, sy, TS, TS);
           if (map.isTown) {
@@ -2527,42 +2548,42 @@ function buildMapBgCache(map, TS) {
           ctx.fillStyle = map.isTown ? '#78716c' : '#927958'; ctx.fillRect(sx, sy, TS, TS);
           ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.strokeRect(sx, sy, TS, TS);
         }
-      } else if (ch === ',') {
+      } else if (tile === ',') {
         if (TILESET._loaded) drawTileFromSheet(ctx, 0, 0, sx, sy, TS, TS);
         else {
           ctx.fillStyle = '#2d6a4f'; ctx.fillRect(sx, sy, TS, TS);
           ctx.fillStyle = '#40916c'; ctx.fillRect(sx + 8, sy + 10, 6, 4); ctx.fillRect(sx + 30, sy + 32, 6, 4);
         }
-      } else if (ch === 'W') {
+      } else if (tile === 'W') {
         ctx.fillStyle = '#6b4423'; ctx.fillRect(sx, sy, TS, TS);
         ctx.fillStyle = '#57361a';
         ctx.fillRect(sx, sy + 12, TS, 2); ctx.fillRect(sx, sy + 26, TS, 2); ctx.fillRect(sx, sy + 40, TS, 2);
-      } else if (ch === 'E') {
+      } else if (tile === 'E') {
         ctx.fillStyle = '#78350f'; ctx.fillRect(sx, sy, TS, TS);
         ctx.fillStyle = '#b45309'; ctx.fillRect(sx + 6, sy + 10, TS - 12, TS - 16);
         ctx.fillStyle = '#fde047'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
         ctx.fillText('▼EXIT', sx + TS / 2, sy + TS - 12);
-      } else if (ch === 'F') {
+      } else if (tile === 'F') {
         ctx.fillStyle = map.id === '1-3' ? '#312e81' : (map.id === 'int_temple' ? '#cbd5e1' : '#475569');
         ctx.fillRect(sx, sy, TS, TS);
         ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.strokeRect(sx, sy, TS, TS);
         if (map.id === 'int_temple' && x === 6) { ctx.fillStyle = '#1d4ed8'; ctx.fillRect(sx + 4, sy, TS - 8, TS); }
-      } else if (ch === 'D') {
+      } else if (tile === 'D') {
         ctx.fillStyle = '#7c4a21'; ctx.fillRect(sx, sy, TS, TS);
         ctx.fillStyle = '#451a03';
         ctx.fillRect(sx, sy + 10, TS, 2); ctx.fillRect(sx, sy + 26, TS, 2); ctx.fillRect(sx, sy + 42, TS, 2);
-      } else if (ch === '#') {
+      } else if (tile === '#') {
         if (TILESET._loaded) drawTileFromSheet(ctx, 1, map.isInterior ? 46 : 56, sx, sy, TS, TS);
         else {
           ctx.fillStyle = map.isInterior ? '#334155' : (map.id === '1-3' ? '#1e1b4b' : '#334155');
           ctx.fillRect(sx, sy, TS, TS);
           ctx.fillStyle = '#1e293b'; ctx.fillRect(sx + 4, sy + 4, TS - 8, TS - 8);
         }
-      } else if (ch === 'C') {
+      } else if (tile === 'C') {
         ctx.fillStyle = '#6b4423'; ctx.fillRect(sx, sy, TS, TS);
         ctx.fillStyle = '#92400e'; ctx.fillRect(sx, sy + 8, TS, TS - 14);
         ctx.fillStyle = '#b45309'; ctx.fillRect(sx, sy + 8, TS, 8);
-      } else if (ch === 'A') {
+      } else if (tile === 'A') {
         ctx.fillStyle = map.id === 'int_temple' ? '#cbd5e1' : '#57361a';
         ctx.fillRect(sx, sy, TS, TS);
         if (map.theme === 'forge') {
@@ -2579,7 +2600,7 @@ function buildMapBgCache(map, TS) {
           ctx.fillStyle = '#78350f'; ctx.fillRect(sx + 6, sy + 8, TS - 12, TS - 14);
           ctx.fillStyle = '#fde68a'; ctx.fillRect(sx + 12, sy + 14, TS - 24, 14);
         }
-      } else if (ch === 'T') {
+      } else if (tile === 'T') {
         if (TILESET._loaded) {
           drawTileFromSheet(ctx, 0, 0, sx, sy, TS, TS);
           drawTileFromSheet(ctx, (x + y) % 2 === 0 ? 0 : 1, 5, sx, sy, TS, TS);
@@ -2592,34 +2613,42 @@ function buildMapBgCache(map, TS) {
     }
   }
 
-  // 2. Full 2x2 Pipoya Trees
+  // 2. Tall 2x2 Pipoya Trees overlapping this chunk
   if (TILESET._loaded && !map.isInterior) {
-    for (let y = 0; y < map.h; y++) {
-      for (let x = 0; x < map.w; x++) {
+    const sy0 = Math.max(0, ty0 - 2), sx0 = Math.max(0, tx0 - 2);
+    for (let y = sy0; y < ty1; y++) {
+      for (let x = sx0; x < tx1; x++) {
         if (map.tiles[y][x] === 'T' && (x % 2 === 0) && (y % 2 === 0)) {
           const treeCol = ((x + y) % 4 === 0) ? 0 : 2;
-          drawTileFromSheet(ctx, treeCol, 1, x * TS, y * TS - Math.floor(TS * 0.25), TS * 2, TS * 2, 2, 2);
+          drawTileFromSheet(ctx, treeCol, 1, x * TS - offX, y * TS - offY - Math.floor(TS * 0.25), TS * 2, TS * 2, 2, 2);
         }
       }
     }
   }
 
-  // 3. Static Buildings
-  if (map.buildings) map.buildings.forEach(b => drawStaticBuildingToCache(ctx, b, TS));
+  // 3. Buildings overlapping this chunk (including chimney/cross/sign margins)
+  if (map.buildings) {
+    for (const b of map.buildings) {
+      if (b.x + b.w < tx0 - 1 || b.x > tx1 + 1 || b.y + b.h < ty0 - 1 || b.y > ty1 + 1) continue;
+      drawStaticBuildingToChunk(ctx, b, TS, offX, offY);
+    }
+  }
 
-  // 4. Static Signs
+  // 4. Signs overlapping this chunk
   if (map.signs) {
-    map.signs.forEach(sg => {
-      const sx = Math.floor(sg.x * TS + TS / 2);
-      const sy = Math.floor(sg.y * TS + 14);
+    for (const sg of map.signs) {
+      if (sg.x < tx0 - 2 || sg.x > tx1 + 2 || sg.y < ty0 - 1 || sg.y > ty1 + 1) continue;
+      const sx = Math.floor(sg.x * TS - offX + TS / 2);
+      const sy = Math.floor(sg.y * TS - offY + 14);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'; ctx.fillRect(sx - 64, sy - 12, 128, 20);
       ctx.strokeStyle = '#d4b475'; ctx.lineWidth = 1; ctx.strokeRect(sx - 64, sy - 12, 128, 20);
       ctx.fillStyle = '#fde68a'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(sg.text, sx, sy + 2);
-    });
+    }
   }
 
-  MAP_BG_CACHE = { mapId: map.id, ts: TS, tilesetLoaded: TILESET._loaded, canvas: c };
+  CHUNK_CACHE.chunks[key] = c;
+  return c;
 }
 
 function drawMapCanvas() {
@@ -2631,9 +2660,8 @@ function drawMapCanvas() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const TS = (W < 520) ? 44 : TILE_SIZE;
 
-  // Rebuild static map cache ONLY when map/TS/tileset changes (1 time instead of 60 times/sec!)
-  if (!MAP_BG_CACHE.canvas || MAP_BG_CACHE.mapId !== map.id || MAP_BG_CACHE.ts !== TS || MAP_BG_CACHE.tilesetLoaded !== TILESET._loaded) {
-    buildMapBgCache(map, TS);
+  if (CHUNK_CACHE.mapId !== map.id || CHUNK_CACHE.ts !== TS || CHUNK_CACHE.tilesetLoaded !== TILESET._loaded) {
+    CHUNK_CACHE = { mapId: map.id, ts: TS, tilesetLoaded: TILESET._loaded, chunks: {} };
   }
 
   let camX = mapState.px * TS - W / 2;
@@ -2647,18 +2675,21 @@ function drawMapCanvas() {
   ctx.fillStyle = map.isInterior ? '#05070e' : '#0b1528';
   ctx.fillRect(0, 0, W, H);
 
-  // 1. Blit visible slice of pre-rendered map in a SINGLE drawImage call!
-  const srcX = Math.max(0, Math.floor(camX));
-  const srcY = Math.max(0, Math.floor(camY));
-  const dstX = Math.max(0, Math.floor(-camX));
-  const dstY = Math.max(0, Math.floor(-camY));
-  const copyW = Math.min(MAP_BG_CACHE.canvas.width - srcX, W - dstX);
-  const copyH = Math.min(MAP_BG_CACHE.canvas.height - srcY, H - dstY);
-  if (copyW > 0 && copyH > 0) {
-    ctx.drawImage(MAP_BG_CACHE.canvas, srcX, srcY, copyW, copyH, dstX, dstY, copyW, copyH);
+  // 1. Blit ONLY the 1~4 visible chunks (small GPU textures -> silky smooth 60fps on mobile!)
+  const chunkPx = CHUNK_TILES * TS;
+  const cx0 = Math.max(0, Math.floor(camX / chunkPx));
+  const cy0 = Math.max(0, Math.floor(camY / chunkPx));
+  const cx1 = Math.min(Math.ceil(map.w / CHUNK_TILES) - 1, Math.floor((camX + W) / chunkPx));
+  const cy1 = Math.min(Math.ceil(map.h / CHUNK_TILES) - 1, Math.floor((camY + H) / chunkPx));
+
+  for (let cy = cy0; cy <= cy1; cy++) {
+    for (let cx = cx0; cx <= cx1; cx++) {
+      const chunkCanvas = getOrBuildChunk(map, TS, cx, cy);
+      ctx.drawImage(chunkCanvas, Math.floor(cx * chunkPx - camX), Math.floor(cy * chunkPx - camY));
+    }
   }
 
-  // 2. Lightweight visible-only building animations (door glow & chimney smoke)
+  // 2. Visible-only building animations (door glow & chimney smoke)
   if (map.buildings) {
     const glow = 0.22 + Math.sin(globalTick * 0.08) * 0.08;
     for (const b of map.buildings) {
