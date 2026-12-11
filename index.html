@@ -537,10 +537,11 @@
       padding-top: env(safe-area-inset-top);
       padding-bottom: env(safe-area-inset-bottom);
     }
-    #top-bar { height: 40px; padding: 0 8px; font-size: 11px; }
-    .top-title { font-size: 12px; }
-    .badge { padding: 2px 6px; font-size: 11px; }
-    .btn-sm { padding: 4px 8px; font-size: 11px; }
+    #top-bar { height: 40px; padding: 0 6px; font-size: 11px; }
+    .top-title { font-size: 11px; white-space: nowrap; }
+    .top-stats { gap: 4px; }
+    .badge { padding: 2px 5px; font-size: 10px; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .btn-sm { padding: 4px 6px; font-size: 10.5px; }
     #battle-ui { grid-template-columns: 1fr 1fr; height: 195px; }
     #btl-log-win { display: none; }
     #party-bar { grid-template-columns: repeat(2, 1fr); gap: 5px; padding: 5px 8px; }
@@ -556,12 +557,13 @@
 <div id="game-wrapper">
   <!-- Top Bar -->
   <div id="top-bar">
-    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v5.4</small></div>
+    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v5.5</small></div>
     <div class="top-stats">
       <span class="badge" id="hdr-loc">タイトル</span>
       <span class="badge" id="hdr-gold">500 G</span>
-      <button class="btn-sm" onclick="openStatusModal()">パーティ・装備</button>
+      <button class="btn-sm" onclick="openStatusModal()">編成</button>
       <button class="btn-sm" onclick="saveGame()">セーブ</button>
+      <button class="btn-sm" id="btn-to-title" style="background:#475569; border-color:#94a3b8; display:none;" onclick="confirmReturnToTitle()">タイトル</button>
     </div>
   </div>
 
@@ -585,7 +587,7 @@
         <button class="btn-primary" onclick="startNewGame()">はじめから（オープニングへ）</button>
         <button class="btn-primary" id="btn-continue" style="background:#1e293b; border-color:#64748b;" onclick="loadGame()">つづきから</button>
       </div>
-      <div class="credit-text">v5.4 / MapChip: Pipoya</div>
+      <div class="credit-text">v5.5 / MapChip: Pipoya</div>
     </div>
 
     <!-- Opening Cutscene / Video Screen -->
@@ -763,12 +765,20 @@ ASSET_KEYS.forEach(key => {
   tryLoad();
 });
 
-// Pipoya 32x32 BaseChip Tileset Loader (8 columns x 32px)
+// Pipoya BaseChip Tileset Loader (supports tileset.png / tileset.jpg / tileset.jpeg)
 const TILESET = new Image();
-TILESET.src = 'images/tileset.png';
 TILESET._loaded = false;
-TILESET.onload = () => { TILESET._loaded = true; };
-TILESET.onerror = () => { TILESET._loaded = false; };
+(function loadBaseTileset() {
+  const urls = ['images/tileset.png', 'images/tileset.jpg', 'images/tileset.jpeg'];
+  let idx = 0;
+  function step() {
+    if (idx >= urls.length) return;
+    TILESET.onload = () => { TILESET._loaded = true; };
+    TILESET.onerror = () => { TILESET._loaded = false; idx++; step(); };
+    TILESET.src = urls[idx];
+  }
+  step();
+})();
 
 const WORLD_TILESET = new Image();
 WORLD_TILESET.src = 'images/world_tileset.png';
@@ -1661,95 +1671,133 @@ const MAPS = {
   },
   int_blacksmith: {
     id: 'int_blacksmith', name: 'リナの鍛冶工房（店内）', isTown: true, isInterior: true, theme: 'forge',
+    wallRow: 50, winCol: 0, rugColor: '#7f1d1d',
     w: 13, h: 10, startX: 6.5, startY: 7.2,
     tiles: [
       '#############',
-      '#AAAWWWWWAAA#',
+      '#############',
+      '#AAWWWWWWWAA#',
       '#WWWWWWWWWWW#',
       '#WWWCCCCCWWW#',
       '#WWWWWWWWWWW#',
+      '#AWWWWWWWWWA#',
       '#WWWWWWWWWWW#',
-      '#WWWWWWWWWWW#',
-      '#WWWWWWWWWWW#',
-      '#WWWWWWEWWWW#',
+      '#WWWWWEEWWWW#',
       '#############'
     ],
     warps: [
       { x: 7, y: 8, toMap: 'town', toX: 7.5, toY: 7.5, isExit: true },
       { x: 6, y: 8, toMap: 'town', toX: 7.5, toY: 7.5, isExit: true }
     ],
-    objects: [{ id: 'npc_rina', type: 'npc', x: 6.5, y: 2.5, sprite: 'rina', name: 'リナ' }]
+    interiorProps: [
+      { type: 'forge_fire', x: 1, y: 2 }, { type: 'anvil', x: 2, y: 2 },
+      { type: 'weapon_rack', x: 10, y: 2 }, { type: 'weapon_rack', x: 11, y: 2 },
+      { type: 'barrel', x: 1, y: 6 }, { type: 'crate', x: 11, y: 6 },
+      { type: 'rug', x: 5, y: 5, w: 3, h: 3, color: '#7f1d1d' },
+      { type: 'window_beam', x: 3, y: 2 }, { type: 'window_beam', x: 9, y: 2 }
+    ],
+    objects: [{ id: 'npc_rina', type: 'npc', x: 6.5, y: 3.3, sprite: 'rina', name: 'リナ' }]
   },
   int_temple: {
     id: 'int_temple', name: '天空の聖堂（堂内）', isTown: true, isInterior: true, theme: 'temple',
+    wallRow: 48, winCol: 2, rugColor: '#1d4ed8',
     w: 13, h: 10, startX: 6.5, startY: 7.2,
     tiles: [
       '#############',
+      '#############',
       '#FFFFAAAFFFF#',
       '#FFFFFFFFFFF#',
-      '#FF#FFFFF#FF#',
+      '#FAFFFFFFFAF#',
       '#FFFFFFFFFFF#',
-      '#FF#FFFFF#FF#',
+      '#FAFFFFFFFAF#',
       '#FFFFFFFFFFF#',
-      '#FFFFFFFFFFF#',
-      '#FFFFFFEFFFF#',
+      '#FFFFFEEFFFF#',
       '#############'
     ],
     warps: [
       { x: 7, y: 8, toMap: 'town', toX: 39.5, toY: 6.5, isExit: true },
       { x: 6, y: 8, toMap: 'town', toX: 39.5, toY: 6.5, isExit: true }
     ],
-    objects: [{ id: 'npc_hermes', type: 'npc', x: 6.5, y: 2.6, sprite: 'npc_hermes', name: '老神官エルメス' }]
+    interiorProps: [
+      { type: 'rug', x: 5, y: 3, w: 3, h: 5, color: '#1d4ed8' },
+      { type: 'altar', x: 5, y: 2 }, { type: 'altar_orb', x: 6, y: 2 }, { type: 'altar', x: 7, y: 2 },
+      { type: 'candle', x: 4, y: 2 }, { type: 'candle', x: 8, y: 2 },
+      { type: 'pillar', x: 2, y: 4 }, { type: 'pillar', x: 10, y: 4 },
+      { type: 'pillar', x: 2, y: 6 }, { type: 'pillar', x: 10, y: 6 },
+      { type: 'window_beam', x: 3, y: 2 }, { type: 'window_beam', x: 9, y: 2 }
+    ],
+    objects: [{ id: 'npc_hermes', type: 'npc', x: 6.5, y: 3.4, sprite: 'npc_hermes', name: '老神官エルメス' }]
   },
   int_guild: {
     id: 'int_guild', name: '開拓ギルド本部（館内）', isTown: true, isInterior: true, theme: 'guild',
+    wallRow: 46, winCol: 1, rugColor: '#92400e',
     w: 13, h: 10, startX: 6.5, startY: 7.2,
     tiles: [
+      '#############',
       '#############',
       '#AAWWWWWWWAA#',
       '#WWWWWWWWWWW#',
       '#WWCCCCCCCWW#',
       '#WWWWWWWWWWW#',
-      '#WWWWWWWWWWW#',
       '#WWAAWWWAAWW#',
       '#WWWWWWWWWWW#',
-      '#WWWWWWEWWWW#',
+      '#WWWWWEEWWWW#',
       '#############'
     ],
     warps: [
       { x: 7, y: 8, toMap: 'town', toX: 58.5, toY: 7.5, isExit: true },
       { x: 6, y: 8, toMap: 'town', toX: 58.5, toY: 7.5, isExit: true }
     ],
+    interiorProps: [
+      { type: 'rug', x: 5, y: 5, w: 3, h: 3, color: '#92400e' },
+      { type: 'bookshelf', x: 1, y: 2 }, { type: 'plant', x: 2, y: 2 },
+      { type: 'board', x: 5, y: 1 }, { type: 'board', x: 7, y: 1 },
+      { type: 'bookshelf', x: 10, y: 2 }, { type: 'plant', x: 11, y: 2 },
+      { type: 'table_map', x: 3, y: 6 }, { type: 'table_map', x: 4, y: 6 },
+      { type: 'table_wood', x: 8, y: 6 }, { type: 'table_wood', x: 9, y: 6 },
+      { type: 'window_beam', x: 3, y: 2 }, { type: 'window_beam', x: 9, y: 2 }
+    ],
     objects: [
-      { id: 'npc_baldo', type: 'npc', x: 5.5, y: 2.4, sprite: 'npc_baldo', name: 'ギルド長バルド' },
-      { id: 'npc_kyle',  type: 'npc', x: 8.5, y: 4.8, sprite: 'kyle',      name: 'カイル' }
+      { id: 'npc_baldo', type: 'npc', x: 5.5, y: 3.3, sprite: 'npc_baldo', name: 'ギルド長バルド' },
+      { id: 'npc_kyle',  type: 'npc', x: 8.5, y: 5.2, sprite: 'kyle',      name: 'カイル' }
     ]
   },
   int_inn: {
     id: 'int_inn', name: '宿屋『雲上の止まり木』（店内）', isTown: true, isInterior: true, theme: 'inn',
+    wallRow: 44, winCol: 0, rugColor: '#9f1239',
     w: 13, h: 10, startX: 6.5, startY: 7.2,
     tiles: [
       '#############',
-      '#AAWWWWWAAWW#',
+      '#############',
+      '#AAWWWWWAAAW#',
       '#WWWWWWWWWWW#',
       '#WWCCCCWWWWW#',
       '#WWWWWWWWWWW#',
-      '#WWWWWWWWAAW#',
+      '#AWWWWWWWAAW#',
       '#WWWWWWWWWWW#',
-      '#WWWWWWWWWWW#',
-      '#WWWWWWEWWWW#',
+      '#WWWWWEEWWWW#',
       '#############'
     ],
     warps: [
       { x: 7, y: 8, toMap: 'town', toX: 7.5, toY: 24.5, isExit: true },
       { x: 6, y: 8, toMap: 'town', toX: 7.5, toY: 24.5, isExit: true }
     ],
-    objects: [{ id: 'npc_mia', type: 'npc', x: 4.5, y: 2.4, sprite: 'npc_mia', name: '看板娘ミア' }]
+    interiorProps: [
+      { type: 'rug', x: 5, y: 5, w: 3, h: 3, color: '#9f1239' },
+      { type: 'fireplace', x: 1, y: 2 }, { type: 'plant', x: 2, y: 2 },
+      { type: 'bed', x: 8, y: 2 }, { type: 'bed', x: 9, y: 2 }, { type: 'bookshelf', x: 10, y: 2 },
+      { type: 'plant', x: 1, y: 6 },
+      { type: 'table_cloth', x: 9, y: 6 }, { type: 'table_cloth', x: 10, y: 6 },
+      { type: 'window_beam', x: 3, y: 2 }, { type: 'window_beam', x: 9, y: 2 }
+    ],
+    objects: [{ id: 'npc_mia', type: 'npc', x: 4.5, y: 3.3, sprite: 'npc_mia', name: '看板娘ミア' }]
   },
   int_tavern: {
-    id: 'int_tavern', name: '酒場『雲海亭』（店内）', isTown: true, isInterior: true, theme: 'guild',
+    id: 'int_tavern', name: '酒場『雲海亭』（店内）', isTown: true, isInterior: true, theme: 'tavern',
+    wallRow: 46, winCol: 0, rugColor: '#7c2d12',
     w: 13, h: 10, startX: 6.5, startY: 7.2,
     tiles: [
+      '#############',
       '#############',
       '#AAWWWWWWWAA#',
       '#WWWWWWWWWWW#',
@@ -1757,89 +1805,127 @@ const MAPS = {
       '#WWWWWWWWWWW#',
       '#WWAAWWWAAWW#',
       '#WWWWWWWWWWW#',
-      '#WWWWWWWWWWW#',
-      '#WWWWWWEWWWW#',
+      '#WWWWWEEWWWW#',
       '#############'
     ],
     warps: [
       { x: 7, y: 8, toMap: 'town', toX: 20.5, toY: 24.5, isExit: true },
       { x: 6, y: 8, toMap: 'town', toX: 20.5, toY: 24.5, isExit: true }
     ],
+    interiorProps: [
+      { type: 'rug', x: 5, y: 5, w: 3, h: 3, color: '#7c2d12' },
+      { type: 'barrel', x: 1, y: 2 }, { type: 'barrel', x: 2, y: 2 },
+      { type: 'liquor_shelf', x: 5, y: 1 }, { type: 'liquor_shelf', x: 7, y: 1 },
+      { type: 'fireplace', x: 10, y: 2 }, { type: 'barrel', x: 11, y: 2 },
+      { type: 'table_tavern', x: 3, y: 6 }, { type: 'table_tavern', x: 4, y: 6 },
+      { type: 'table_tavern', x: 8, y: 6 }, { type: 'table_tavern', x: 9, y: 6 },
+      { type: 'window_beam', x: 3, y: 2 }, { type: 'window_beam', x: 9, y: 2 }
+    ],
     objects: [
-      { id: 'npc_barkeep', type: 'npc', x: 6.5, y: 2.4, sprite: 'npc_barkeep', name: '酒場のマスター' },
-      { id: 'npc_hunter',  type: 'npc', x: 3.5, y: 6.5, sprite: 'npc_guts',  name: 'ベテラン狩人' },
-      { id: 'npc_traveler',type: 'npc', x: 9.5, y: 6.5, sprite: 'npc_tobio', name: '噂好きの旅人' }
+      { id: 'npc_barkeep', type: 'npc', x: 6.5, y: 3.3, sprite: 'npc_barkeep', name: '酒場のマスター' },
+      { id: 'npc_hunter',  type: 'npc', x: 2.5, y: 6.5, sprite: 'npc_guts',    name: 'ベテラン狩人' },
+      { id: 'npc_traveler',type: 'npc', x: 10.5, y: 6.5, sprite: 'npc_tobio',  name: '噂好きの旅人' }
     ]
   },
   int_archive: {
-    id: 'int_archive', name: 'ルミナ古文書館（館内）', isTown: true, isInterior: true, theme: 'temple',
+    id: 'int_archive', name: 'ルミナ古文書館（館内）', isTown: true, isInterior: true, theme: 'archive',
+    wallRow: 48, winCol: 2, rugColor: '#1e3a8a',
     w: 13, h: 10, startX: 6.5, startY: 7.2,
     tiles: [
       '#############',
-      '#AAAWWWWWAAA#',
-      '#WWWWWWWWWWW#',
-      '#WAAWWWWWAAW#',
-      '#WWWWWWWWWWW#',
-      '#WAAWWWWWAAW#',
-      '#WWWWWWWWWWW#',
-      '#WWWWWWWWWWW#',
-      '#WWWWWWEWWWW#',
+      '#############',
+      '#AAAFWWWFFAA#',
+      '#FFFFFFFFFWW#',
+      '#FAAFFFFFAAW#',
+      '#FFFFFFFFFFF#',
+      '#FAAFFFFFAAW#',
+      '#FFFFFFFFFFF#',
+      '#FFFFFEEFFFF#',
       '#############'
     ],
     warps: [
       { x: 7, y: 8, toMap: 'town', toX: 57.5, toY: 24.5, isExit: true },
       { x: 6, y: 8, toMap: 'town', toX: 57.5, toY: 24.5, isExit: true }
     ],
+    interiorProps: [
+      { type: 'rug', x: 5, y: 3, w: 3, h: 5, color: '#1e3a8a' },
+      { type: 'bookshelf', x: 1, y: 2 }, { type: 'bookshelf', x: 2, y: 2 }, { type: 'bookshelf', x: 3, y: 2 },
+      { type: 'bookshelf', x: 10, y: 2 }, { type: 'bookshelf', x: 11, y: 2 },
+      { type: 'bookshelf', x: 2, y: 4 }, { type: 'bookshelf', x: 3, y: 4 },
+      { type: 'bookshelf', x: 9, y: 4 }, { type: 'bookshelf', x: 10, y: 4 },
+      { type: 'table_map', x: 2, y: 6 }, { type: 'table_map', x: 3, y: 6 },
+      { type: 'table_map', x: 9, y: 6 }, { type: 'table_map', x: 10, y: 6 },
+      { type: 'window_beam', x: 3, y: 2 }, { type: 'window_beam', x: 9, y: 2 }
+    ],
     objects: [
-      { id: 'npc_librarian', type: 'npc', x: 6.5, y: 2.5, sprite: 'npc_hermes', name: '古文書館の館長' },
-      { id: 'npc_bookworm',  type: 'npc', x: 9.5, y: 4.5, sprite: 'npc_noah',   name: '歴史研究家' }
+      { id: 'npc_librarian', type: 'npc', x: 6.5, y: 3.2, sprite: 'npc_hermes', name: '古文書館の館長' },
+      { id: 'npc_bookworm',  type: 'npc', x: 8.5, y: 5.2, sprite: 'npc_noah',   name: '歴史研究家' }
     ]
   },
   int_home: {
-    id: 'int_home', name: 'アレンの家（室内）', isTown: true, isInterior: true, theme: 'inn',
+    id: 'int_home', name: 'アレンの家（室内）', isTown: true, isInterior: true, theme: 'home',
+    wallRow: 46, winCol: 0, rugColor: '#1e40af',
     w: 13, h: 10, startX: 6.5, startY: 7.2,
     tiles: [
       '#############',
+      '#############',
       '#AAWWWWWWWAA#',
       '#WWWWWWWWWWW#',
+      '#WWWWAAAWWWW#',
       '#WWWWWWWWWWW#',
-      '#WWWAAAWWWWW#',
+      '#AWWWWWWWWWA#',
       '#WWWWWWWWWWW#',
-      '#WWWWWWWWWWW#',
-      '#WWWWWWWWWWW#',
-      '#WWWWWWEWWWW#',
+      '#WWWWWEEWWWW#',
       '#############'
     ],
     warps: [
       { x: 7, y: 8, toMap: 'town', toX: 57.5, toY: 34.5, isExit: true },
       { x: 6, y: 8, toMap: 'town', toX: 57.5, toY: 34.5, isExit: true }
     ],
+    interiorProps: [
+      { type: 'rug', x: 4, y: 4, w: 5, h: 3, color: '#1e40af' },
+      { type: 'fireplace', x: 1, y: 2 }, { type: 'kitchen', x: 2, y: 2 },
+      { type: 'bed', x: 10, y: 2 }, { type: 'bookshelf', x: 11, y: 2 },
+      { type: 'table_cloth', x: 5, y: 4 }, { type: 'table_cloth', x: 6, y: 4 }, { type: 'table_cloth', x: 7, y: 4 },
+      { type: 'plant', x: 1, y: 6 }, { type: 'plant', x: 11, y: 6 },
+      { type: 'window_beam', x: 3, y: 2 }, { type: 'window_beam', x: 9, y: 2 }
+    ],
     objects: [
-      { id: 'npc_mom',    type: 'npc',   x: 7.5, y: 3.5, sprite: 'npc_mia', name: 'アレンの母' },
-      { id: 'chest_home', type: 'chest', x: 2.5, y: 3.5, sprite: 'chest',   drops: ['potion', 'potion'], label: 'タンスのへそくり' }
+      { id: 'npc_mom',    type: 'npc',   x: 7.5, y: 3.3, sprite: 'npc_mia', name: 'アレンの母' },
+      { id: 'chest_home', type: 'chest', x: 3.5, y: 3.2, sprite: 'chest',   drops: ['potion', 'potion'], label: 'タンスのへそくり' }
     ]
   },
   int_house_east: {
     id: 'int_house_east', name: '老開拓士の家（室内）', isTown: true, isInterior: true, theme: 'guild',
+    wallRow: 46, winCol: 0, rugColor: '#0f766e',
     w: 13, h: 10, startX: 6.5, startY: 7.2,
     tiles: [
+      '#############',
       '#############',
       '#AAWWWWWWWAA#',
       '#WWWWWWWWWWW#',
       '#WWWWAAAWWWW#',
       '#WWWWWWWWWWW#',
-      '#WWWWWWWWWWW#',
       '#WWAAWWWAAWW#',
       '#WWWWWWWWWWW#',
-      '#WWWWWWEWWWW#',
+      '#WWWWWEEWWWW#',
       '#############'
     ],
     warps: [
       { x: 7, y: 8, toMap: 'town', toX: 68.5, toY: 24.5, isExit: true },
       { x: 6, y: 8, toMap: 'town', toX: 68.5, toY: 24.5, isExit: true }
     ],
+    interiorProps: [
+      { type: 'rug', x: 4, y: 4, w: 5, h: 3, color: '#0f766e' },
+      { type: 'fireplace', x: 1, y: 2 }, { type: 'weapon_rack', x: 2, y: 2 },
+      { type: 'bed', x: 10, y: 2 }, { type: 'bookshelf', x: 11, y: 2 },
+      { type: 'table_map', x: 5, y: 4 }, { type: 'table_map', x: 6, y: 4 }, { type: 'table_map', x: 7, y: 4 },
+      { type: 'bookshelf', x: 3, y: 6 }, { type: 'plant', x: 4, y: 6 },
+      { type: 'crate', x: 8, y: 6 }, { type: 'barrel', x: 9, y: 6 },
+      { type: 'window_beam', x: 3, y: 2 }, { type: 'window_beam', x: 9, y: 2 }
+    ],
     objects: [
-      { id: 'npc_veteran',  type: 'npc', x: 6.5, y: 2.4, sprite: 'npc_baldo', name: '元・開拓士ゲンゾウ' },
+      { id: 'npc_veteran',  type: 'npc', x: 6.5, y: 3.3, sprite: 'npc_baldo', name: '元・開拓士ゲンゾウ' },
       { id: 'npc_scholar2', type: 'npc', x: 9.5, y: 5.2, sprite: 'npc_noah',  name: '旅の記録官' }
     ]
   },
@@ -2223,6 +2309,7 @@ function showToast(msg) {
 function startNewGame() {
   state = createInitialState();
   document.getElementById('title-screen').style.display = 'none';
+  document.getElementById('btn-to-title').style.display = 'inline-block';
   document.getElementById('intro-screen').style.display = 'flex';
 
   const vWrap = document.getElementById('intro-video-wrap');
@@ -2389,6 +2476,38 @@ function saveGame() {
   showToast('冒険の記録をセーブしました！');
 }
 
+function confirmReturnToTitle() {
+  openModal('タイトル画面へ戻る', `
+    <div style="margin-bottom:14px; font-size:13.5px; color:#f1f5f9;">タイトル画面へ戻りますか？<br><small style="color:#94a3b8;">セーブしていない進行状況は失われます。</small></div>
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <button class="btn-primary" style="margin:0; width:100%;" onclick="saveGame(); returnToTitle();">💾 セーブしてタイトルへ戻る</button>
+      <button class="btn-primary" style="margin:0; width:100%; background:#475569; border-color:#94a3b8;" onclick="returnToTitle();">セーブせずタイトルへ戻る</button>
+      <button class="btn-sm" style="padding:10px; background:#1e293b; border-color:#475569;" onclick="closeModal()">キャンセル</button>
+    </div>
+  `);
+}
+
+function returnToTitle() {
+  closeModal();
+  try { document.getElementById('intro-video').pause(); } catch(e) {}
+  battleState = null;
+  dialogueQueue = [];
+  dialogueCallback = null;
+  joy.active = false; joy.vx = 0; joy.vy = 0;
+  mapState.keys = { up: false, down: false, left: false, right: false };
+  document.getElementById('dialogue-overlay').style.display = 'none';
+  document.getElementById('intro-video-wrap').style.display = 'none';
+  document.getElementById('intro-screen').style.display = 'none';
+  document.getElementById('map-screen').style.display = 'none';
+  document.getElementById('battle-screen').style.display = 'none';
+  document.getElementById('title-screen').style.display = 'flex';
+  document.getElementById('btn-to-title').style.display = 'none';
+  document.getElementById('hdr-loc').textContent = 'タイトル';
+  if (localStorage.getItem('solaris_frontier_save_v3')) {
+    document.getElementById('btn-continue').style.borderColor = '#38bdf8';
+  }
+}
+
 function loadGame() {
   const raw = localStorage.getItem('solaris_frontier_save_v3');
   if (!raw) { showToast('セーブデータが見つかりません'); return; }
@@ -2396,6 +2515,7 @@ function loadGame() {
   state = payload.state;
   document.getElementById('title-screen').style.display = 'none';
   document.getElementById('intro-screen').style.display = 'none';
+  document.getElementById('btn-to-title').style.display = 'inline-block';
   enterMap(payload.mapId || 'town', payload.px || 39.5, payload.py || 30.5);
   showToast('セーブデータをロードしました！');
 }
@@ -2688,7 +2808,7 @@ function handleObjectInteraction(obj) {
   }
 }
 
-// ==================== CHUNK-CACHED 60FPS MAP RENDERER (v5.4) ====================
+// ==================== CHUNK-CACHED 60FPS MAP RENDERER (v5.5) ====================
 const CHUNK_TILES = 16; // 16x16 tiles per chunk (~704x704px) -> always stays well under iOS Safari GPU texture limits!
 let CHUNK_CACHE = { mapId: null, ts: 0, tilesetLoaded: false, chunks: {} };
 let CANVAS_METRICS = { mapW: 0, mapH: 0, btlW: 0, btlH: 0, dpr: 1, dirty: true };
@@ -2878,34 +2998,54 @@ function getOrBuildChunk(map, TS, cx, cy) {
           ctx.fillStyle = '#40916c'; ctx.fillRect(sx + 8, sy + 10, 6, 4); ctx.fillRect(sx + 30, sy + 32, 6, 4);
         }
       } else if (tile === 'W') {
-        // Rich wooden plank flooring with subtle grain & center carpet runner
-        ctx.fillStyle = '#784c27'; ctx.fillRect(sx, sy, TS, TS);
-        ctx.fillStyle = '#623c1d';
-        ctx.fillRect(sx, sy + 11, TS, 2); ctx.fillRect(sx, sy + 24, TS, 2); ctx.fillRect(sx, sy + 37, TS, 2);
-        ctx.fillStyle = 'rgba(255,255,255,0.05)';
-        ctx.fillRect(sx + ((x * 13 + y * 7) % 16), sy + 2, 14, 8);
-        if (map.isInterior && x >= 5 && x <= 7 && y >= 4 && y <= 7) {
-          ctx.fillStyle = map.theme === 'forge' ? '#7f1d1d' : (map.theme === 'inn' ? '#9f1239' : '#1e3a8a');
-          ctx.fillRect(sx, sy, TS, TS);
-          ctx.strokeStyle = '#d4b475'; ctx.lineWidth = 1.5;
-          if (x === 5) { ctx.beginPath(); ctx.moveTo(sx + 3, sy); ctx.lineTo(sx + 3, sy + TS); ctx.stroke(); }
-          if (x === 7) { ctx.beginPath(); ctx.moveTo(sx + TS - 3, sy); ctx.lineTo(sx + TS - 3, sy + TS); ctx.stroke(); }
+        // Warm textured wooden floorboards (blended with TILESET subtle noise if loaded)
+        ctx.fillStyle = '#7c4d26'; ctx.fillRect(sx, sy, TS, TS);
+        if (TILESET._loaded) {
+          ctx.save(); ctx.globalAlpha = 0.22;
+          drawTileFromSheet(ctx, 4, 0, sx, sy, TS, TS);
+          ctx.restore();
+        }
+        ctx.fillStyle = 'rgba(42, 22, 8, 0.42)';
+        ctx.fillRect(sx, sy + Math.floor(TS * 0.25), TS, 1.5);
+        ctx.fillRect(sx, sy + Math.floor(TS * 0.50), TS, 1.5);
+        ctx.fillRect(sx, sy + Math.floor(TS * 0.75), TS, 1.5);
+        ctx.fillRect(sx + ((x * 17 + y * 11) % (TS - 6)), sy, 1.5, Math.floor(TS * 0.25));
+        ctx.fillRect(sx + ((x * 23 + y * 5) % (TS - 6)), sy + Math.floor(TS * 0.50), 1.5, Math.floor(TS * 0.25));
+        // Soft drop shadow along the base of the back wall (y === 2)
+        if (map.isInterior && y === 2) {
+          const sh = ctx.createLinearGradient(sx, sy, sx, sy + 14);
+          sh.addColorStop(0, 'rgba(0,0,0,0.45)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = sh; ctx.fillRect(sx, sy, TS, 14);
         }
       } else if (tile === 'E') {
-        ctx.fillStyle = map.isInterior ? '#784c27' : '#2d6a4f'; ctx.fillRect(sx, sy, TS, TS);
-        ctx.fillStyle = '#b45309'; ctx.fillRect(sx + 5, sy + 8, TS - 10, TS - 14);
-        ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 1.5; ctx.strokeRect(sx + 5, sy + 8, TS - 10, TS - 14);
-        ctx.fillStyle = '#fde047'; ctx.font = 'bold 10.5px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('▼EXIT', sx + TS / 2, sy + TS - 12);
+        if (map.isInterior) {
+          ctx.fillStyle = '#7c4d26'; ctx.fillRect(sx, sy, TS, TS);
+          ctx.fillStyle = '#92400e'; ctx.fillRect(sx + 3, sy + 8, TS - 6, TS - 10);
+          ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 1.5; ctx.strokeRect(sx + 3, sy + 8, TS - 6, TS - 10);
+          ctx.fillStyle = '#fde047'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('▼EXIT', sx + TS / 2, sy + TS - 12);
+        } else {
+          ctx.fillStyle = '#2d6a4f'; ctx.fillRect(sx, sy, TS, TS);
+          ctx.fillStyle = '#b45309'; ctx.fillRect(sx + 5, sy + 8, TS - 10, TS - 14);
+          ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 1.5; ctx.strokeRect(sx + 5, sy + 8, TS - 10, TS - 14);
+          ctx.fillStyle = '#fde047'; ctx.font = 'bold 10.5px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('▼EXIT', sx + TS / 2, sy + TS - 12);
+        }
       } else if (tile === 'F') {
-        ctx.fillStyle = map.id === '1-3' ? '#312e81' : (map.id === 'int_temple' ? '#cbd5e1' : '#576270');
-        ctx.fillRect(sx, sy, TS, TS);
-        ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.strokeRect(sx, sy, TS, TS);
-        if (map.id === 'int_temple' && x >= 5 && x <= 7) {
-          ctx.fillStyle = '#1d4ed8'; ctx.fillRect(sx + (x===5?4:0), sy, TS - (x===5||x===7?4:0), TS);
-          ctx.fillStyle = '#fde047';
-          if (x === 5) ctx.fillRect(sx + 6, sy, 2, TS);
-          if (x === 7) ctx.fillRect(sx + TS - 8, sy, 2, TS);
+        if (TILESET._loaded && (map.isInterior || map.id === '1-1')) {
+          drawTileFromSheet(ctx, 5, 0, sx, sy, TS, TS);
+          ctx.fillStyle = map.id === 'int_temple' ? 'rgba(226, 232, 240, 0.45)' : (map.id === 'int_archive' ? 'rgba(203, 213, 225, 0.25)' : 'rgba(71, 85, 105, 0.22)');
+          ctx.fillRect(sx, sy, TS, TS);
+          ctx.strokeStyle = 'rgba(0,0,0,0.16)'; ctx.lineWidth = 1; ctx.strokeRect(sx, sy, TS, TS);
+        } else {
+          ctx.fillStyle = map.id === '1-3' ? '#312e81' : (map.id === 'int_temple' ? '#cbd5e1' : '#576270');
+          ctx.fillRect(sx, sy, TS, TS);
+          ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.strokeRect(sx, sy, TS, TS);
+        }
+        if (map.isInterior && y === 2) {
+          const sh = ctx.createLinearGradient(sx, sy, sx, sy + 14);
+          sh.addColorStop(0, 'rgba(0,0,0,0.42)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = sh; ctx.fillRect(sx, sy, TS, 14);
         }
       } else if (tile === 'D') {
         ctx.fillStyle = '#7c4a21'; ctx.fillRect(sx, sy, TS, TS);
@@ -2913,14 +3053,38 @@ function getOrBuildChunk(map, TS, cx, cy) {
         ctx.fillRect(sx, sy + 10, TS, 2); ctx.fillRect(sx, sy + 26, TS, 2); ctx.fillRect(sx, sy + 42, TS, 2);
       } else if (tile === '#') {
         if (map.isInterior) {
-          // Polished interior wainscot wall + top molding + occasional framed window
-          ctx.fillStyle = map.theme === 'temple' ? '#94a3b8' : '#47362b'; ctx.fillRect(sx, sy, TS, TS);
-          ctx.fillStyle = map.theme === 'temple' ? '#e2e8f0' : '#7c5d47'; ctx.fillRect(sx + 2, sy + 4, TS - 4, TS - 12);
-          ctx.fillStyle = '#1e293b'; ctx.fillRect(sx, sy, TS, 4);
-          if (y === 0 && (x === 3 || x === 9)) {
-            // Sunlight window
-            ctx.fillStyle = '#38bdf8'; ctx.fillRect(sx + 10, sy + 10, TS - 20, TS - 20);
-            ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2; ctx.strokeRect(sx + 10, sy + 10, TS - 20, TS - 20);
+          const wRow = map.wallRow || 46;
+          if (y === 0) {
+            // Top ceiling beam / upper wall trim using TILESET masonry
+            ctx.fillStyle = '#141824'; ctx.fillRect(sx, sy, TS, TS);
+            if (x > 0 && x < map.w - 1) {
+              if (TILESET._loaded) drawTileFromSheet(ctx, 1, wRow, sx, sy + Math.floor(TS * 0.35), TS, Math.ceil(TS * 0.65));
+              else { ctx.fillStyle = '#5c4033'; ctx.fillRect(sx, sy + Math.floor(TS * 0.35), TS, Math.ceil(TS * 0.65)); }
+              ctx.fillStyle = '#291d16'; ctx.fillRect(sx, sy + Math.floor(TS * 0.32), TS, 4);
+            }
+          } else if (y === 1 && x > 0 && x < map.w - 1) {
+            // Main interior back wall using real TILESET wall tiles + real Pipoya windows!
+            const wCol = (x === 1) ? 0 : (x === map.w - 2) ? 2 : 1;
+            if (TILESET._loaded) {
+              drawTileFromSheet(ctx, wCol, wRow + 1, sx, sy, TS, TS);
+              if (x === 3 || x === 9) {
+                drawTileFromSheet(ctx, map.winCol || 0, 74, sx + 5, sy + 4, TS - 10, TS - 10);
+              }
+            } else {
+              ctx.fillStyle = '#6b4e3d'; ctx.fillRect(sx, sy, TS, TS);
+              if (x === 3 || x === 9) { ctx.fillStyle = '#38bdf8'; ctx.fillRect(sx + 8, sy + 6, TS - 16, TS - 14); }
+            }
+            // Wooden baseboard
+            ctx.fillStyle = '#291d16'; ctx.fillRect(sx, sy + TS - 5, TS, 5);
+          } else {
+            // Side & bottom architectural border walls
+            ctx.fillStyle = '#141824'; ctx.fillRect(sx, sy, TS, TS);
+            if (TILESET._loaded) {
+              ctx.save(); ctx.globalAlpha = 0.45;
+              drawTileFromSheet(ctx, 1, wRow, sx + 3, sy + 3, TS - 6, TS - 6);
+              ctx.restore();
+            }
+            ctx.strokeStyle = '#334155'; ctx.lineWidth = 1; ctx.strokeRect(sx + 2, sy + 2, TS - 4, TS - 4);
           }
         } else if (TILESET._loaded) {
           drawTileFromSheet(ctx, 1, 56, sx, sy, TS, TS);
@@ -2929,60 +3093,29 @@ function getOrBuildChunk(map, TS, cx, cy) {
           ctx.fillStyle = '#1e293b'; ctx.fillRect(sx + 4, sy + 4, TS - 8, TS - 8);
         }
       } else if (tile === 'C') {
-        // Polished wooden shop/tavern counter with gold trim & mugs/papers
-        ctx.fillStyle = '#623c1d'; ctx.fillRect(sx, sy, TS, TS);
-        ctx.fillStyle = '#78350f'; ctx.fillRect(sx, sy + 6, TS, TS - 10);
-        ctx.fillStyle = '#b45309'; ctx.fillRect(sx, sy + 6, TS, 12);
-        ctx.fillStyle = '#fde68a'; ctx.fillRect(sx, sy + 17, TS, 2);
-        if (x % 2 === 0) { ctx.fillStyle = '#e2e8f0'; ctx.fillRect(sx + 14, sy + 8, 8, 8); }
+        // Rich wooden shop/tavern counter with front panels, gold trim & glassware
+        ctx.fillStyle = '#7c4d26'; ctx.fillRect(sx, sy, TS, TS);
+        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(sx, sy + TS - 6, TS, 6);
+        ctx.fillStyle = '#5c2d10'; ctx.fillRect(sx, sy + 14, TS, TS - 18);
+        ctx.fillStyle = '#78350f'; ctx.fillRect(sx + 3, sy + 18, TS - 6, TS - 24);
+        ctx.fillStyle = '#b45309'; ctx.fillRect(sx, sy + 5, TS, 12);
+        ctx.fillStyle = '#d97706'; ctx.fillRect(sx, sy + 5, TS, 4);
+        ctx.fillStyle = '#fde68a'; ctx.fillRect(sx, sy + 16, TS, 1.5);
+        if (x % 2 === 0) {
+          ctx.fillStyle = '#f8fafc'; ctx.fillRect(sx + 12, sy + 6, 7, 8);
+          ctx.fillStyle = '#f59e0b'; ctx.fillRect(sx + 13, sy + 7, 5, 5);
+        }
       } else if (tile === 'A') {
-        ctx.fillStyle = map.id === 'int_temple' ? '#cbd5e1' : '#623c1d';
-        ctx.fillRect(sx, sy, TS, TS);
-        if (map.theme === 'forge') {
-          // Stone brick hearth / forge furnace & anvil
-          ctx.fillStyle = '#334155'; ctx.fillRect(sx + 3, sy + 3, TS - 6, TS - 6);
-          ctx.fillStyle = '#1e293b'; ctx.fillRect(sx + 8, sy + 8, TS - 16, TS - 14);
-          ctx.fillStyle = '#f97316'; ctx.fillRect(sx + 12, sy + 14, TS - 24, TS - 22);
-          ctx.fillStyle = '#fde047'; ctx.fillRect(sx + 16, sy + 18, TS - 32, TS - 28);
-        } else if (map.theme === 'temple') {
-          if (map.id === 'int_archive') {
-            // Colorful bookshelf
-            ctx.fillStyle = '#451a03'; ctx.fillRect(sx + 4, sy + 3, TS - 8, TS - 6);
-            const cols = ['#ef4444','#3b82f6','#22c55e','#eab308','#a855f7'];
-            for (let b = 0; b < 5; b++) {
-              ctx.fillStyle = cols[(b + x) % 5]; ctx.fillRect(sx + 7 + b * 7, sy + 7, 5, 13);
-              ctx.fillStyle = cols[(b + y + 2) % 5]; ctx.fillRect(sx + 7 + b * 7, sy + 24, 5, 13);
-            }
-          } else {
-            // Marble altar with glowing crystal orb
-            ctx.fillStyle = '#f8fafc'; ctx.fillRect(sx + 4, sy + 6, TS - 8, TS - 10);
-            ctx.strokeStyle = '#d4b475'; ctx.lineWidth = 2; ctx.strokeRect(sx + 4, sy + 6, TS - 8, TS - 10);
-            ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(sx + TS / 2, sy + TS / 2, 10, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(sx + TS / 2 - 3, sy + TS / 2 - 3, 4, 0, Math.PI * 2); ctx.fill();
-          }
-        } else if (map.theme === 'inn') {
-          if (y === 4) {
-            // Cozy dining table with tablecloth
-            ctx.fillStyle = '#78350f'; ctx.fillRect(sx + 4, sy + 8, TS - 8, TS - 14);
-            ctx.fillStyle = '#fef3c7'; ctx.fillRect(sx + 8, sy + 10, TS - 16, TS - 20);
-          } else {
-            // Cozy bed with pillow & red quilt
-            ctx.fillStyle = '#451a03'; ctx.fillRect(sx + 5, sy + 3, TS - 10, TS - 5);
-            ctx.fillStyle = '#f8fafc'; ctx.fillRect(sx + 9, sy + 7, TS - 18, 12);
-            ctx.fillStyle = '#e11d48'; ctx.fillRect(sx + 9, sy + 19, TS - 18, TS - 24);
-            ctx.fillStyle = '#fda4af'; ctx.fillRect(sx + 9, sy + 19, TS - 18, 4);
-          }
+        // Base floor under solid furniture (actual detailed furniture is drawn in interiorProps pass!)
+        if (map.id === 'int_temple' || map.id === 'int_archive') {
+          if (TILESET._loaded) {
+            drawTileFromSheet(ctx, 5, 0, sx, sy, TS, TS);
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.35)'; ctx.fillRect(sx, sy, TS, TS);
+          } else { ctx.fillStyle = '#cbd5e1'; ctx.fillRect(sx, sy, TS, TS); }
         } else {
-          // Guild / Tavern wooden tables & bookshelves
-          if (y === 1) {
-            ctx.fillStyle = '#451a03'; ctx.fillRect(sx + 4, sy + 3, TS - 8, TS - 6);
-            ctx.fillStyle = '#b45309'; ctx.fillRect(sx + 8, sy + 8, TS - 16, 12);
-            ctx.fillStyle = '#dc2626'; ctx.fillRect(sx + 8, sy + 24, TS - 16, 12);
-          } else {
-            ctx.fillStyle = '#78350f'; ctx.fillRect(sx + 5, sy + 7, TS - 10, TS - 12);
-            ctx.fillStyle = '#b45309'; ctx.fillRect(sx + 8, sy + 10, TS - 16, TS - 20);
-            ctx.fillStyle = '#fde68a'; ctx.fillRect(sx + 16, sy + 16, 10, 8);
-          }
+          ctx.fillStyle = '#7c4d26'; ctx.fillRect(sx, sy, TS, TS);
+          ctx.fillStyle = 'rgba(42, 22, 8, 0.35)';
+          ctx.fillRect(sx, sy + Math.floor(TS * 0.5), TS, 1.5);
         }
       } else if (tile === 'T') {
         if (TILESET._loaded) {
@@ -3015,6 +3148,133 @@ function getOrBuildChunk(map, TS, cx, cy) {
     for (const b of map.buildings) {
       if (b.x + b.w < tx0 - 1 || b.x > tx1 + 1 || b.y + b.h < ty0 - 1 || b.y > ty1 + 1) continue;
       drawStaticBuildingToChunk(ctx, b, TS, offX, offY);
+    }
+  }
+
+  // 3.4. Detailed Interior Furniture, Rugs, Sunbeams & Wall Decor
+  if (map.interiorProps) {
+    // Pass 1: Floor Rugs & Window Sunbeams
+    for (const pr of map.interiorProps) {
+      if (pr.type === 'rug') {
+        const rx = Math.floor(pr.x * TS - offX), ry = Math.floor(pr.y * TS - offY);
+        const rw = pr.w * TS, rh = pr.h * TS;
+        ctx.fillStyle = pr.color || '#7f1d1d'; ctx.fillRect(rx + 4, ry + 4, rw - 8, rh - 8);
+        ctx.strokeStyle = '#d4b475'; ctx.lineWidth = 2; ctx.strokeRect(rx + 8, ry + 8, rw - 16, rh - 16);
+        ctx.strokeStyle = 'rgba(253,230,138,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(rx + 12, ry + 12, rw - 24, rh - 24);
+      } else if (pr.type === 'window_beam') {
+        const bx = Math.floor(pr.x * TS - offX), by = Math.floor(pr.y * TS - offY);
+        const grad = ctx.createLinearGradient(bx, by, bx + TS * 0.8, by + TS * 1.6);
+        grad.addColorStop(0, 'rgba(254, 249, 195, 0.28)'); grad.addColorStop(1, 'rgba(254, 249, 195, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(bx + 6, by); ctx.lineTo(bx + TS - 6, by);
+        ctx.lineTo(bx + TS + 14, by + TS * 1.5); ctx.lineTo(bx + 10, by + TS * 1.5);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+    // Pass 2: Detailed 16-bit Furniture Props
+    for (const pr of map.interiorProps) {
+      if (pr.type === 'rug' || pr.type === 'window_beam') continue;
+      if (pr.x < tx0 - 1 || pr.x > tx1 + 1 || pr.y < ty0 - 1 || pr.y > ty1 + 1) continue;
+      const px = Math.floor(pr.x * TS - offX), py = Math.floor(pr.y * TS - offY);
+      if (pr.type === 'fireplace' || pr.type === 'forge_fire') {
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(px + 2, py + TS - 6, TS - 4, 6);
+        ctx.fillStyle = '#475569'; ctx.fillRect(px + 2, py - 10, TS - 4, TS + 6);
+        ctx.fillStyle = '#64748b'; ctx.fillRect(px + 4, py - 8, TS - 8, 8);
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(px + 9, py + 8, TS - 18, TS - 14);
+        ctx.fillStyle = '#ea580c'; ctx.fillRect(px + 12, py + 16, TS - 24, TS - 22);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(px + 16, py + 22, TS - 32, TS - 28);
+      } else if (pr.type === 'anvil') {
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(px + TS/2, py + TS - 8, 16, 6, 0, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#475569'; ctx.fillRect(px + 12, py + 24, TS - 24, 14);
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(px + 6, py + 14, TS - 12, 12);
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(px + 6, py + 14, TS - 12, 4);
+      } else if (pr.type === 'weapon_rack') {
+        ctx.fillStyle = '#451a03'; ctx.fillRect(px + 4, py + 2, TS - 8, TS - 6);
+        ctx.fillStyle = '#78350f'; ctx.fillRect(px + 7, py + 6, TS - 14, TS - 14);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(px + 11, py + 8, 3, 26); ctx.fillRect(px + 22, py + 8, 3, 26); ctx.fillRect(px + 33, py + 8, 3, 26);
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(px + 9, py + 28, 7, 3); ctx.fillRect(px + 20, py + 28, 7, 3); ctx.fillRect(px + 31, py + 28, 7, 3);
+      } else if (pr.type === 'bookshelf') {
+        ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(px + 3, py + TS - 5, TS - 6, 5);
+        ctx.fillStyle = '#3f2212'; ctx.fillRect(px + 3, py - 8, TS - 6, TS + 4);
+        ctx.fillStyle = '#5c3317'; ctx.fillRect(px + 6, py - 4, TS - 12, TS - 4);
+        const cols = ['#ef4444','#3b82f6','#22c55e','#eab308','#a855f7','#f97316'];
+        for (let r = 0; r < 3; r++) {
+          const by = py - 2 + r * 14;
+          ctx.fillStyle = '#291509'; ctx.fillRect(px + 6, by + 11, TS - 12, 2);
+          for (let b = 0; b < 5; b++) {
+            ctx.fillStyle = cols[(b + r * 2 + pr.x) % 6];
+            ctx.fillRect(px + 8 + b * 6.5, by + (b % 2), 5, 11 - (b % 2));
+          }
+        }
+      } else if (pr.type === 'liquor_shelf') {
+        ctx.fillStyle = '#3f2212'; ctx.fillRect(px + 3, py + 4, TS - 6, TS - 8);
+        const bc = ['#22c55e','#f59e0b','#ef4444','#38bdf8'];
+        for (let b = 0; b < 4; b++) {
+          ctx.fillStyle = bc[(b + pr.x) % 4];
+          ctx.fillRect(px + 8 + b * 8, py + 12, 5, 14);
+          ctx.fillRect(px + 8 + b * 8, py + 30, 5, 10);
+        }
+      } else if (pr.type === 'board') {
+        ctx.fillStyle = '#78350f'; ctx.fillRect(px + 2, py + 6, TS - 4, TS - 12);
+        ctx.fillStyle = '#b45309'; ctx.fillRect(px + 5, py + 9, TS - 10, TS - 18);
+        ctx.fillStyle = '#fef3c7'; ctx.fillRect(px + 8, py + 12, 10, 12); ctx.fillRect(px + 22, py + 14, 12, 10);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(px + 12, py + 12, 2, 2); ctx.fillRect(px + 27, py + 14, 2, 2);
+      } else if (pr.type === 'bed') {
+        ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(px + 4, py + TS - 5, TS - 8, 6);
+        ctx.fillStyle = '#451a03'; ctx.fillRect(px + 5, py + 2, TS - 10, TS - 4);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(px + 8, py + 6, TS - 16, 13);
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(px + 11, py + 8, TS - 22, 8);
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(px + 8, py + 19, TS - 16, TS - 24);
+        ctx.fillStyle = '#fca5a5'; ctx.fillRect(px + 8, py + 19, TS - 16, 4);
+      } else if (pr.type === 'table_cloth' || pr.type === 'table_wood' || pr.type === 'table_tavern' || pr.type === 'table_map') {
+        ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(px + 3, py + TS - 8, TS - 6, 7);
+        ctx.fillStyle = '#5c2d10'; ctx.fillRect(px + 3, py + 8, TS - 6, TS - 14);
+        ctx.fillStyle = pr.type === 'table_cloth' ? '#fef3c7' : '#92400e';
+        ctx.fillRect(px + 5, py + 8, TS - 10, TS - 20);
+        if (pr.type === 'table_map') {
+          ctx.fillStyle = '#fde68a'; ctx.fillRect(px + 10, py + 12, TS - 20, TS - 28);
+          ctx.fillStyle = '#0284c7'; ctx.fillRect(px + 14, py + 16, 8, 6);
+        } else if (pr.type === 'table_tavern') {
+          ctx.fillStyle = '#f8fafc'; ctx.fillRect(px + 12, py + 13, 6, 8);
+          ctx.fillStyle = '#f59e0b'; ctx.fillRect(px + 13, py + 14, 4, 5);
+        }
+      } else if (pr.type === 'kitchen') {
+        ctx.fillStyle = '#5c2d10'; ctx.fillRect(px + 2, py + 4, TS - 4, TS - 8);
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(px + 5, py + 7, TS - 10, 14);
+        ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.arc(px + TS/2, py + 14, 7, 0, Math.PI*2); ctx.fill();
+      } else if (pr.type === 'plant') {
+        ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(px + TS/2, py + TS - 6, 12, 5, 0, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#b45309'; ctx.fillRect(px + TS/2 - 8, py + TS - 18, 16, 12);
+        ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.arc(px + TS/2, py + TS - 24, 12, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(px + TS/2 - 4, py + TS - 28, 7, 0, Math.PI*2); ctx.fill();
+      } else if (pr.type === 'barrel') {
+        ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.ellipse(px + TS/2, py + TS/2 + 4, 13, 15, 0, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.ellipse(px + TS/2, py + TS/2 - 4, 11, 6, 0, 0, Math.PI*2); ctx.fill();
+      } else if (pr.type === 'crate') {
+        ctx.fillStyle = '#78350f'; ctx.fillRect(px + 8, py + 10, TS - 16, TS - 16);
+        ctx.strokeStyle = '#451a03'; ctx.lineWidth = 2; ctx.strokeRect(px + 8, py + 10, TS - 16, TS - 16);
+        ctx.beginPath(); ctx.moveTo(px + 8, py + 10); ctx.lineTo(px + TS - 8, py + TS - 6); ctx.stroke();
+      } else if (pr.type === 'altar' || pr.type === 'altar_orb') {
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(px + 2, py + 6, TS - 4, TS - 10);
+        ctx.strokeStyle = '#d4b475'; ctx.lineWidth = 2; ctx.strokeRect(px + 2, py + 6, TS - 4, TS - 10);
+        if (pr.type === 'altar_orb') {
+          ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(px + TS/2, py + TS/2, 11, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(px + TS/2 - 3, py + TS/2 - 3, 4, 0, Math.PI*2); ctx.fill();
+        }
+      } else if (pr.type === 'pillar') {
+        ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(px + 8, py + TS - 6, TS - 14, 6);
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(px + 10, py - 12, TS - 20, TS + 8);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(px + 13, py - 12, 6, TS + 8);
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(px + 7, py - 12, TS - 14, 6); ctx.fillRect(px + 7, py + TS - 8, TS - 14, 6);
+      } else if (pr.type === 'candle') {
+        ctx.fillStyle = '#d4b475'; ctx.fillRect(px + TS/2 - 2, py + 12, 4, TS - 18);
+        ctx.fillRect(px + TS/2 - 8, py + TS - 8, 16, 4);
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(px + TS/2, py + 10, 5, 0, Math.PI*2); ctx.fill();
+      }
     }
   }
 
@@ -3149,6 +3409,24 @@ function drawMapCanvas() {
         const a = 0.14 + Math.sin(globalTick * 0.09 + pr.x) * 0.04;
         ctx.fillStyle = `rgba(254, 240, 138, ${a})`;
         ctx.beginPath(); ctx.arc(px + TS / 2, py + 10, 18, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+  if (map.interiorProps) {
+    for (const pr of map.interiorProps) {
+      const px = pr.x * TS - camX, py = pr.y * TS - camY;
+      if (pr.type === 'fireplace' || pr.type === 'forge_fire') {
+        const fl = 0.18 + Math.sin(globalTick * 0.25 + pr.x) * 0.06;
+        ctx.fillStyle = `rgba(251, 146, 60, ${fl})`;
+        ctx.beginPath(); ctx.arc(px + TS / 2, py + TS / 2 + 4, 34, 0, Math.PI * 2); ctx.fill();
+      } else if (pr.type === 'candle') {
+        const fl = 0.16 + Math.sin(globalTick * 0.2 + pr.x) * 0.05;
+        ctx.fillStyle = `rgba(254, 240, 138, ${fl})`;
+        ctx.beginPath(); ctx.arc(px + TS / 2, py + 10, 20, 0, Math.PI * 2); ctx.fill();
+      } else if (pr.type === 'altar_orb') {
+        const fl = 0.16 + Math.sin(globalTick * 0.1) * 0.06;
+        ctx.fillStyle = `rgba(56, 189, 248, ${fl})`;
+        ctx.beginPath(); ctx.arc(px + TS / 2, py + TS / 2, 28, 0, Math.PI * 2); ctx.fill();
       }
     }
   }
