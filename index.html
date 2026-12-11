@@ -556,7 +556,7 @@
 <div id="game-wrapper">
   <!-- Top Bar -->
   <div id="top-bar">
-    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v5.1</small></div>
+    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v5.2</small></div>
     <div class="top-stats">
       <span class="badge" id="hdr-loc">タイトル</span>
       <span class="badge" id="hdr-gold">500 G</span>
@@ -585,7 +585,7 @@
         <button class="btn-primary" onclick="startNewGame()">はじめから（オープニングへ）</button>
         <button class="btn-primary" id="btn-continue" style="background:#1e293b; border-color:#64748b;" onclick="loadGame()">つづきから</button>
       </div>
-      <div class="credit-text">v5.1 / MapChip: Pipoya</div>
+      <div class="credit-text">v5.2 / MapChip: Pipoya</div>
     </div>
 
     <!-- Opening Cutscene / Video Screen -->
@@ -619,7 +619,7 @@
           <button class="btn-sm" style="background:#0f766e; border-color:#5eead4;" onclick="openTownWarpModal()">📍 街の地図</button>
         </div>
         <div class="hud-box" id="field-return-box" style="display:none; display:flex; gap:6px;">
-          <button class="btn-sm" id="btn-to-world" style="background:#047857; border-color:#6ee7b7;" onclick="enterMap('world_1', undefined, undefined, true)">🌍 ワールドマップ</button>
+          <button class="btn-sm" id="btn-to-world" style="background:#047857; border-color:#6ee7b7;" onclick="returnToWorldMap()">🌍 ワールドマップ</button>
           <button class="btn-sm" style="background:#334155; border-color:#94a3b8;" onclick="warpToTown()">⚓ ルミナへ帰還</button>
         </div>
       </div>
@@ -678,7 +678,7 @@
 const ASSET_KEYS = [
   'allen', 'rina', 'kyle', 'pico',
   'boss_wolf', 'boss_golem', 'boss_griffon',
-  'wolf', 'beetle', 'automata', 'ghost', 'gargoyle',
+  'wolf', 'beetle', 'mushroom', 'automata', 'ghost', 'spider', 'gargoyle', 'knight',
   'bg_1-1', 'bg_1-2', 'bg_1-3'
 ];
 function stripWhiteBgGrid(img, cols, rows, maxCellSize = 0) {
@@ -860,58 +860,98 @@ function loadPartySheet() {
 }
 loadPartySheet();
 
-// 16-bit JRPG Town NPC Sprite Sheet (3x2 grid: baldo, hermes, guts / mia, tobio, noah)
+// 16-bit JRPG Town NPC Sprite Sheets (#1 & #2, 3x2 grids) + Boss Overworld Sheet (3x1)
 let NPC_SHEET_CLEAN = null;
-const NPC_SHEET_URLS = ['images/npc_sprites.png', 'images/npc_sprites.jpg', 'images/npc_sprites.jpeg'];
-let npcSheetTryIdx = 0;
+let NPC_SHEET2_CLEAN = null;
+let BOSS_SHEET_CLEAN = null;
+
+function loadGridSheet(baseName, cols, rows, maxCell, onDone) {
+  const urls = [`images/${baseName}.png`, `images/${baseName}.jpg`, `images/${baseName}.jpeg`];
+  let idx = 0;
+  function step() {
+    if (idx >= urls.length) return;
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.src = urls[idx];
+    im.onload = () => {
+      try { onDone(stripWhiteBgGrid(im, cols, rows, maxCell)); }
+      catch (e) { onDone(im); }
+    };
+    im.onerror = () => { idx++; step(); };
+  }
+  step();
+}
+
+loadGridSheet('npc_sprites',   3, 2, 128, c => { NPC_SHEET_CLEAN = c; });
+loadGridSheet('npc_sprites_2', 3, 2, 128, c => { NPC_SHEET2_CLEAN = c; });
+loadGridSheet('boss_sprites',  3, 1, 180, c => { BOSS_SHEET_CLEAN = c; });
+
 const NPC_SHEET_MAP = {
-  npc_baldo:  { col: 0, row: 0 },
-  npc_hermes: { col: 1, row: 0 },
-  npc_guts:   { col: 2, row: 0 },
-  npc_mia:    { col: 0, row: 1 },
-  npc_tobio:  { col: 1, row: 1 },
-  npc_noah:   { col: 2, row: 1 }
+  npc_baldo:    { sheet: 1, col: 0, row: 0 },
+  npc_hermes:   { sheet: 1, col: 1, row: 0 },
+  npc_guts:     { sheet: 1, col: 2, row: 0 },
+  npc_mia:      { sheet: 1, col: 0, row: 1 },
+  npc_tobio:    { sheet: 1, col: 1, row: 1 },
+  npc_noah:     { sheet: 1, col: 2, row: 1 },
+  npc_knight:   { sheet: 2, col: 0, row: 0 },
+  npc_girl:     { sheet: 2, col: 1, row: 0 },
+  npc_merchant: { sheet: 2, col: 2, row: 0 },
+  npc_barkeep:  { sheet: 2, col: 0, row: 1 },
+  npc_bard:     { sheet: 2, col: 1, row: 1 },
+  npc_sister:   { sheet: 2, col: 2, row: 1 }
 };
 
-function loadNpcSheet() {
-  if (npcSheetTryIdx >= NPC_SHEET_URLS.length) return;
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.src = NPC_SHEET_URLS[npcSheetTryIdx];
-  img.onload = () => {
-    try { NPC_SHEET_CLEAN = stripWhiteBgGrid(img, 3, 2, 128); }
-    catch (e) { NPC_SHEET_CLEAN = img; }
-  };
-  img.onerror = () => { npcSheetTryIdx++; loadNpcSheet(); };
-}
-loadNpcSheet();
+const BOSS_SHEET_MAP = {
+  boss_wolf:    0,
+  boss_golem:   1,
+  boss_griffon: 2
+};
 
 function drawNpcSheetSprite(ctx, npcKey, sx, sy) {
   const pos = NPC_SHEET_MAP[npcKey];
-  if (!NPC_SHEET_CLEAN || !pos) return false;
-  const cellW = (NPC_SHEET_CLEAN.width || NPC_SHEET_CLEAN.naturalWidth) / 3;
-  const cellH = (NPC_SHEET_CLEAN.height || NPC_SHEET_CLEAN.naturalHeight) / 2;
+  if (!pos) return false;
+  const sheet = pos.sheet === 2 ? NPC_SHEET2_CLEAN : NPC_SHEET_CLEAN;
+  if (!sheet) return false;
+  const cellW = (sheet.width || sheet.naturalWidth) / 3;
+  const cellH = (sheet.height || sheet.naturalHeight) / 2;
   const drawH = 66;
   const drawW = Math.round(drawH * (cellW / cellH));
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(NPC_SHEET_CLEAN, pos.col * cellW, pos.row * cellH, cellW, cellH, sx - drawW / 2, sy - drawH + 8, drawW, drawH);
+  ctx.drawImage(sheet, pos.col * cellW, pos.row * cellH, cellW, cellH, sx - drawW / 2, sy - drawH + 8, drawW, drawH);
+  ctx.restore();
+  return true;
+}
+
+function drawBossSheetSprite(ctx, bossKey, sx, sy) {
+  const col = BOSS_SHEET_MAP[bossKey];
+  if (col === undefined || !BOSS_SHEET_CLEAN) return false;
+  const cellW = (BOSS_SHEET_CLEAN.width || BOSS_SHEET_CLEAN.naturalWidth) / 3;
+  const cellH = (BOSS_SHEET_CLEAN.height || BOSS_SHEET_CLEAN.naturalHeight);
+  const drawH = 96;
+  const drawW = Math.round(drawH * (cellW / cellH));
+  const bob = Math.sin(globalTick * 0.08) * 3;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(BOSS_SHEET_CLEAN, col * cellW, 0, cellW, cellH, sx - drawW / 2, sy - drawH + 12 + bob, drawW, drawH);
   ctx.restore();
   return true;
 }
 
 function getNpcPortraitDataUrl(npcKey) {
   const pos = NPC_SHEET_MAP[npcKey];
-  if (!NPC_SHEET_CLEAN || !pos) return null;
-  const cellW = (NPC_SHEET_CLEAN.width || NPC_SHEET_CLEAN.naturalWidth) / 3;
-  const cellH = (NPC_SHEET_CLEAN.height || NPC_SHEET_CLEAN.naturalHeight) / 2;
+  if (!pos) return null;
+  const sheet = pos.sheet === 2 ? NPC_SHEET2_CLEAN : NPC_SHEET_CLEAN;
+  if (!sheet) return null;
+  const cellW = (sheet.width || sheet.naturalWidth) / 3;
+  const cellH = (sheet.height || sheet.naturalHeight) / 2;
   const c = document.createElement('canvas');
   c.width = 72; c.height = 72;
   const g = c.getContext('2d');
   g.imageSmoothingEnabled = false;
   const scale = Math.min(72 / cellW, 72 / cellH);
   const dw = cellW * scale, dh = cellH * scale;
-  g.drawImage(NPC_SHEET_CLEAN, pos.col * cellW, pos.row * cellH, cellW, cellH, (72 - dw) / 2, (72 - dh) / 2, dw, dh);
+  g.drawImage(sheet, pos.col * cellW, pos.row * cellH, cellW, cellH, (72 - dw) / 2, (72 - dh) / 2, dw, dh);
   return c.toDataURL();
 }
 
@@ -1321,62 +1361,77 @@ const ARMORS_MASTER = [
 
 const ENEMIES = {
   wolf: {
-    name: 'モス・ウルフ', lv: 2, hp: 58, atk: 18, def: 8, spd: 15, weak: ['火'], exp: 28, gold: 45, color: '#65a30d', size: 132,
-    moves: [{ name: 'かみつき', mult: 1.0 }, { name: '飛びかかり', mult: 1.25 }],
+    name: 'モス・ウルフ', lv: 4, hp: 110, atk: 27, def: 12, spd: 16, weak: ['火'], exp: 38, gold: 60, color: '#65a30d', size: 132,
+    moves: [{ name: 'かみつき', mult: 1.05 }, { name: '飛びかかり', mult: 1.3 }],
     drops: ['wolf_pelt', 'iron_ore']
   },
   beetle: {
-    name: 'フォレスト・ビートル', lv: 3, hp: 75, atk: 20, def: 15, spd: 9, weak: ['火', '光'], exp: 34, gold: 55, color: '#0d9488', size: 136,
-    moves: [{ name: '角突き', mult: 1.1 }, { name: '重プレス', mult: 1.3 }],
+    name: 'フォレスト・ビートル', lv: 5, hp: 150, atk: 31, def: 22, spd: 10, weak: ['火', '光'], exp: 48, gold: 75, color: '#0d9488', size: 136,
+    moves: [{ name: '角突き', mult: 1.15 }, { name: '重プレス', mult: 1.35 }],
     drops: ['iron_ore', 'blue_shard']
   },
+  mushroom: {
+    name: 'ポイズン・マッシュ', lv: 5, hp: 130, atk: 33, def: 15, spd: 14, weak: ['火', '光'], exp: 52, gold: 80, color: '#9333ea', size: 134,
+    moves: [{ name: '毒の胞子', mult: 0.9, all: true }, { name: '傘アタック', mult: 1.2 }],
+    drops: ['potion', 'blue_shard', 'fire_stone']
+  },
   automata: {
-    name: 'オートマタ・ガード', lv: 6, hp: 135, atk: 34, def: 22, spd: 16, weak: ['雷'], exp: 68, gold: 110, color: '#64748b', size: 146,
-    moves: [{ name: '警備レーザー', mult: 1.15, attr: '雷' }, { name: '回転ブレード', mult: 1.3 }],
+    name: 'オートマタ・ガード', lv: 10, hp: 290, atk: 58, def: 36, spd: 18, weak: ['雷'], exp: 115, gold: 170, color: '#64748b', size: 146,
+    moves: [{ name: '警備レーザー', mult: 1.2, attr: '雷' }, { name: '回転ブレード', mult: 1.35 }],
     drops: ['old_gear', 'thunder_stone']
   },
   ghost: {
-    name: 'ミアズマ・ゴースト', lv: 7, hp: 115, atk: 36, def: 14, spd: 21, weak: ['光', '火'], exp: 74, gold: 120, color: '#9333ea', size: 140,
-    moves: [{ name: '瘴気の波動', mult: 1.1, all: true }, { name: 'ライフドレイン', mult: 1.2 }],
+    name: 'ミアズマ・ゴースト', lv: 11, hp: 255, atk: 62, def: 24, spd: 25, weak: ['光', '火'], exp: 125, gold: 185, color: '#9333ea', size: 140,
+    moves: [{ name: '瘴気の波動', mult: 1.05, all: true }, { name: 'ライフドレイン', mult: 1.25 }],
     drops: ['light_stone', 'ether']
   },
+  spider: {
+    name: 'クロックワーク・スパイダー', lv: 12, hp: 315, atk: 64, def: 32, spd: 26, weak: ['雷', '火'], exp: 135, gold: 205, color: '#b45309', size: 144,
+    moves: [{ name: '鋼鉄の連爪', mult: 1.3 }, { name: '歯車スパーク', mult: 1.05, all: true, attr: '雷' }],
+    drops: ['old_gear', 'thunder_stone', 'hipotion']
+  },
   gargoyle: {
-    name: '黒晶のガーゴイル', lv: 10, hp: 195, atk: 48, def: 30, spd: 24, weak: ['光', '雷'], exp: 115, gold: 180, color: '#475569', size: 152,
-    moves: [{ name: '急降下撃', mult: 1.35 }, { name: '黒晶弾', mult: 1.2, attr: '闇' }],
+    name: '黒晶のガーゴイル', lv: 15, hp: 460, atk: 84, def: 46, spd: 28, weak: ['光', '雷'], exp: 210, gold: 280, color: '#475569', size: 152,
+    moves: [{ name: '急降下撃', mult: 1.4 }, { name: '黒晶弾', mult: 1.2, attr: '闇' }],
     drops: ['light_stone', 'old_gear']
   },
+  knight: {
+    name: '黒晶の騎士', lv: 16, hp: 540, atk: 94, def: 52, spd: 24, weak: ['光', '雷'], exp: 245, gold: 330, color: '#581c87', size: 158,
+    moves: [{ name: '黒晶の剛剣', mult: 1.4 }, { name: '瘴気なぎ払い', mult: 1.1, all: true }],
+    drops: ['light_stone', 'ark_core', 'hipotion']
+  },
   boss_wolf: {
-    name: '黒晶の牙狼', lv: 5, hp: 280, atk: 30, def: 14, spd: 19, weak: ['火', '光'], exp: 160, gold: 450, color: '#dc2626', size: 185, isBoss: true,
+    name: '黒晶の牙狼', lv: 9, hp: 880, atk: 56, def: 24, spd: 22, weak: ['火', '光'], exp: 360, gold: 900, color: '#dc2626', size: 190, isBoss: true,
     parts: [
-      { id: 'p_horn', name: '黒晶の角', hp: 95, maxHp: 95, broken: false, drop: 'wolf_horn', bonusDrop: 'rec_r1', sealMove: '瘴気の遠吠え' }
+      { id: 'p_horn', name: '黒晶の角', hp: 260, maxHp: 260, broken: false, drop: 'wolf_horn', bonusDrop: 'rec_r1', sealMove: '瘴気の遠吠え' }
     ],
     moves: [
-      { name: '黒晶突進', mult: 1.25 },
-      { name: '瘴気の遠吠え', mult: 0.95, all: true, reqPart: 'p_horn' }
+      { name: '黒晶突進', mult: 1.35 },
+      { name: '瘴気の遠吠え', mult: 1.1, all: true, reqPart: 'p_horn' }
     ],
     drops: ['wolf_pelt', 'fire_stone']
   },
   boss_golem: {
-    name: '旧文明の守護機兵', lv: 9, hp: 480, atk: 48, def: 28, spd: 15, weak: ['雷', '光'], exp: 320, gold: 850, color: '#0284c7', size: 205, isBoss: true,
+    name: '旧文明の守護機兵', lv: 15, hp: 1850, atk: 86, def: 46, spd: 20, weak: ['雷', '光'], exp: 760, gold: 1700, color: '#0284c7', size: 210, isBoss: true,
     parts: [
-      { id: 'p_core', name: '魔導コア', hp: 155, maxHp: 155, broken: false, drop: 'ark_core', bonusDrop: 'rec_r2', sealMove: '過負荷レーザー' }
+      { id: 'p_core', name: '魔導コア', hp: 520, maxHp: 520, broken: false, drop: 'ark_core', bonusDrop: 'rec_r2', sealMove: '過負荷レーザー' }
     ],
     moves: [
-      { name: '重装甲プレス', mult: 1.3 },
-      { name: '過負荷レーザー', mult: 1.15, all: true, attr: '雷', reqPart: 'p_core' }
+      { name: '重装甲プレス', mult: 1.4 },
+      { name: '過負荷レーザー', mult: 1.25, all: true, attr: '雷', reqPart: 'p_core' }
     ],
     drops: ['old_gear', 'thunder_stone']
   },
   boss_griffon: {
-    name: '瘴翼のグリフォン', lv: 12, hp: 850, atk: 62, def: 34, spd: 28, weak: ['火', '光'], exp: 650, gold: 2000, color: '#7e22ce', size: 225, isBoss: true,
+    name: '瘴翼のグリフォン', lv: 20, hp: 3400, atk: 118, def: 58, spd: 34, weak: ['火', '光'], exp: 1600, gold: 4000, color: '#7e22ce', size: 230, isBoss: true,
     parts: [
-      { id: 'p_wing', name: '黒晶の右翼', hp: 220, maxHp: 220, broken: false, drop: 'griffon_wing', sealMove: 'ブラックテンペスト' },
-      { id: 'p_tail', name: '瘴気の尾針', hp: 180, maxHp: 180, broken: false, drop: 'rec_r3', sealMove: 'ヴェノムテイル' }
+      { id: 'p_wing', name: '黒晶の右翼', hp: 780, maxHp: 780, broken: false, drop: 'griffon_wing', sealMove: 'ブラックテンペスト' },
+      { id: 'p_tail', name: '瘴気の尾針', hp: 650, maxHp: 650, broken: false, drop: 'rec_r3', sealMove: 'ヴェノムテイル' }
     ],
     moves: [
-      { name: '双翼裂傷', mult: 1.3 },
-      { name: 'ブラックテンペスト', mult: 1.25, all: true, reqPart: 'p_wing' },
-      { name: 'ヴェノムテイル', mult: 1.45, reqPart: 'p_tail' }
+      { name: '双翼裂傷', mult: 1.4 },
+      { name: 'ブラックテンペスト', mult: 1.35, all: true, reqPart: 'p_wing' },
+      { name: 'ヴェノムテイル', mult: 1.55, reqPart: 'p_tail' }
     ],
     drops: ['light_stone', 'ark_core']
   }
@@ -1482,6 +1537,7 @@ const MAPS = {
       { x: 68, y: 23, toMap: 'int_house_east', toX: 6.5, toY: 7.2, label: '老開拓士の家へ' },
       { x: 57, y: 33, toMap: 'int_home',       toX: 6.5, toY: 7.2, label: 'アレンの家へ' }
     ],
+    props: [{"type": "fountain", "x": 39, "y": 27}, {"type": "flowers", "x": 35, "y": 25}, {"type": "flowers", "x": 37, "y": 25}, {"type": "flowers", "x": 36, "y": 26}, {"type": "flowers", "x": 42, "y": 25}, {"type": "flowers", "x": 44, "y": 25}, {"type": "flowers", "x": 43, "y": 26}, {"type": "flowers", "x": 35, "y": 30}, {"type": "flowers", "x": 37, "y": 30}, {"type": "flowers", "x": 36, "y": 31}, {"type": "flowers", "x": 42, "y": 30}, {"type": "flowers", "x": 44, "y": 30}, {"type": "flowers", "x": 43, "y": 31}, {"type": "bench", "x": 36, "y": 24}, {"type": "bench", "x": 43, "y": 24}, {"type": "bench", "x": 36, "y": 32}, {"type": "bench", "x": 43, "y": 32}, {"type": "stall", "x": 32, "y": 23, "color": "#dc2626"}, {"type": "stall", "x": 46, "y": 23, "color": "#2563eb"}, {"type": "stall", "x": 12, "y": 24, "color": "#d97706"}, {"type": "stall", "x": 27, "y": 24, "color": "#16a34a"}, {"type": "lamp", "x": 32, "y": 26}, {"type": "lamp", "x": 47, "y": 26}, {"type": "lamp", "x": 32, "y": 29}, {"type": "lamp", "x": 47, "y": 29}, {"type": "lamp", "x": 37, "y": 11}, {"type": "lamp", "x": 42, "y": 11}, {"type": "lamp", "x": 37, "y": 19}, {"type": "lamp", "x": 42, "y": 19}, {"type": "lamp", "x": 37, "y": 36}, {"type": "lamp", "x": 42, "y": 36}, {"type": "lamp", "x": 37, "y": 44}, {"type": "lamp", "x": 42, "y": 44}, {"type": "lamp", "x": 14, "y": 25}, {"type": "lamp", "x": 64, "y": 25}, {"type": "lamp", "x": 14, "y": 10}, {"type": "lamp", "x": 64, "y": 10}, {"type": "barrel", "x": 31, "y": 46}, {"type": "barrel", "x": 32, "y": 46}, {"type": "barrel", "x": 47, "y": 46}, {"type": "barrel", "x": 48, "y": 46}, {"type": "barrel", "x": 11, "y": 6}, {"type": "barrel", "x": 12, "y": 6}, {"type": "barrel", "x": 24, "y": 23}, {"type": "barrel", "x": 54, "y": 15}],
     signs: [
       { x: 39, y: 45, text: '⛵ 大飛空艇ドック' },
       { x: 39, y: 26, text: '✦ ルミナ中央大広場' },
@@ -1494,23 +1550,23 @@ const MAPS = {
       {"id": "npc_guts", "type": "npc", "x": 39.5, "y": 50.5, "sprite": "npc_guts", "name": "整備士ガッツ"},
       {"id": "npc_tobio", "type": "npc", "x": 36.5, "y": 24.0, "sprite": "npc_tobio", "name": "同期トビオ"},
       {"id": "npc_noah", "type": "npc", "x": 43.5, "y": 24.0, "sprite": "npc_noah", "name": "学者ノア"},
-      {"id": "npc_girl1", "type": "npc", "x": 33.5, "y": 28.5, "sprite": "npc_mia", "name": "町娘サクラ"},
+      {"id": "npc_girl1", "type": "npc", "x": 33.5, "y": 28.5, "sprite": "npc_girl", "name": "町娘サクラ"},
       {"id": "npc_boy1", "type": "npc", "x": 46.5, "y": 28.5, "sprite": "npc_tobio", "name": "元気な少年"},
-      {"id": "npc_merchant", "type": "npc", "x": 34.5, "y": 32.5, "sprite": "npc_baldo", "name": "行商人マルコ"},
-      {"id": "npc_bard", "type": "npc", "x": 45.5, "y": 32.5, "sprite": "npc_noah", "name": "吟遊詩人"},
+      {"id": "npc_merchant", "type": "npc", "x": 34.5, "y": 32.5, "sprite": "npc_merchant", "name": "行商人マルコ"},
+      {"id": "npc_bard", "type": "npc", "x": 45.5, "y": 32.5, "sprite": "npc_bard", "name": "吟遊詩人"},
       {"id": "npc_smith_app", "type": "npc", "x": 12.5, "y": 8.5, "sprite": "npc_guts", "name": "鍛冶見習い"},
       {"id": "npc_craft_w", "type": "npc", "x": 11.5, "y": 17.5, "sprite": "npc_mia", "name": "職人の奥さん"},
       {"id": "npc_elder1", "type": "npc", "x": 34.5, "y": 9.0, "sprite": "npc_hermes", "name": "物知りな老人"},
-      {"id": "npc_sister", "type": "npc", "x": 44.5, "y": 9.0, "sprite": "npc_mia", "name": "聖堂のシスター"},
-      {"id": "npc_knight1", "type": "npc", "x": 64.5, "y": 9.0, "sprite": "npc_baldo", "name": "天空騎士団員"},
+      {"id": "npc_sister", "type": "npc", "x": 44.5, "y": 9.0, "sprite": "npc_sister", "name": "聖堂のシスター"},
+      {"id": "npc_knight1", "type": "npc", "x": 64.5, "y": 9.0, "sprite": "npc_knight", "name": "天空騎士団員"},
       {"id": "npc_mech1", "type": "npc", "x": 54.5, "y": 17.5, "sprite": "npc_guts", "name": "資材管理人"},
-      {"id": "npc_baker", "type": "npc", "x": 11.5, "y": 35.5, "sprite": "npc_mia", "name": "パン屋の娘"},
+      {"id": "npc_baker", "type": "npc", "x": 11.5, "y": 35.5, "sprite": "npc_girl", "name": "パン屋の娘"},
       {"id": "npc_drunk", "type": "npc", "x": 24.5, "y": 25.5, "sprite": "npc_baldo", "name": "ほろ酔い開拓士"},
       {"id": "npc_tailor", "type": "npc", "x": 24.5, "y": 35.5, "sprite": "npc_hermes", "name": "仕立て屋の主人"},
       {"id": "npc_woman1", "type": "npc", "x": 63.5, "y": 35.5, "sprite": "npc_mia", "name": "港町の奥さん"},
       {"id": "npc_kid2", "type": "npc", "x": 63.5, "y": 25.5, "sprite": "npc_tobio", "name": "かけっこ少年"},
       {"id": "npc_arch_out", "type": "npc", "x": 54.5, "y": 25.5, "sprite": "npc_noah", "name": "古文書研究員"},
-      {"id": "npc_guard1", "type": "npc", "x": 36.5, "y": 44.5, "sprite": "npc_baldo", "name": "港の警備兵"},
+      {"id": "npc_guard1", "type": "npc", "x": 36.5, "y": 44.5, "sprite": "npc_knight", "name": "港の警備兵"},
       {"id": "npc_sailor1", "type": "npc", "x": 43.5, "y": 48.5, "sprite": "npc_guts", "name": "飛空艇の操舵士"},
       {"id": "npc_sailor2", "type": "npc", "x": 32.5, "y": 49.5, "sprite": "npc_tobio", "name": "見習い船員"},
       {"id": "chest_town_1", "type": "chest", "x": 75.5, "y": 11.5, "sprite": "chest", "drops": ["potion", "iron_ore"], "label": "東の展望台の木箱"},
@@ -1518,6 +1574,9 @@ const MAPS = {
       {"id": "chest_town_3", "type": "chest", "x": 3.5, "y": 11.5, "sprite": "chest", "drops": ["iron_ore", "iron_ore"], "label": "鍛冶屋裏の資材箱"},
       {"id": "chest_town_4", "type": "chest", "x": 9.5, "y": 43.5, "sprite": "chest", "drops": ["hipotion", "potion"], "label": "西公園の木箱"},
       {"id": "chest_town_5", "type": "chest", "x": 27.5, "y": 49.5, "sprite": "chest", "drops": ["blue_shard", "light_stone"], "label": "西桟橋の忘れ物"},
+      {"id": "npc_stall1", "type": "npc", "x": 32.5, "y": 24.5, "sprite": "npc_merchant", "name": "果物屋のおじさん"},
+      {"id": "npc_knight2", "type": "npc", "x": 42.5, "y": 44.5, "sprite": "npc_knight", "name": "ドックの衛兵"},
+      {"id": "npc_bard2", "type": "npc", "x": 12.5, "y": 25.5, "sprite": "npc_bard", "name": "流しの楽師"},
       {"id": "chest_town_6", "type": "chest", "x": 52.5, "y": 49.5, "sprite": "chest", "drops": ["rec_r1", "ether"], "label": "東桟橋の古びた箱"}
     ]
   },
@@ -1628,7 +1687,7 @@ const MAPS = {
       { x: 6, y: 8, toMap: 'town', toX: 20.5, toY: 24.5, isExit: true }
     ],
     objects: [
-      { id: 'npc_barkeep', type: 'npc', x: 6.5, y: 2.4, sprite: 'npc_baldo', name: '酒場のマスター' },
+      { id: 'npc_barkeep', type: 'npc', x: 6.5, y: 2.4, sprite: 'npc_barkeep', name: '酒場のマスター' },
       { id: 'npc_hunter',  type: 'npc', x: 3.5, y: 6.5, sprite: 'npc_guts',  name: 'ベテラン狩人' },
       { id: 'npc_traveler',type: 'npc', x: 9.5, y: 6.5, sprite: 'npc_tobio', name: '噂好きの旅人' }
     ]
@@ -1708,7 +1767,7 @@ const MAPS = {
   world_1: {
     id: 'world_1', name: '地上ワールドマップ（第1章）', isTown: false, isInterior: false, isWorld: true,
     w: 48, h: 36, startX: 9.5, startY: 26.5,
-    mobs: ['wolf', 'beetle'],
+    mobs: ['wolf', 'beetle', 'mushroom'],
     skyTop: '#0ea5e9', skyMid: '#38bdf8', groundCol: '#2d6a4f',
     tiles: [
       '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
@@ -1775,40 +1834,71 @@ const MAPS = {
   },
   '1-1': {
     id: '1-1', name: 'エリア1-1：静寂の緑野', isTown: false, isInterior: false,
-    w: 24, h: 16, startX: 3.5, startY: 13.5,
-    mobs: ['wolf', 'beetle'],
+    w: 56, h: 36, startX: 27.5, startY: 32.5,
+    mobs: ['wolf', 'beetle', 'mushroom'],
     skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
     tiles: [
-      'TTTTTTTTTTTTTTTTTTTTTTTT',
-      'TT,,,,FFFFFFFFFF,,,,TTTT',
-      'T,,,,,FF......FF,,,,,TTT',
-      'T,,T,,FF......FF,,T,,,TT',
-      'T,,,,,FFFF..FFFF,,,,,,TT',
-      'T,,,,,,,,....,,,,,,,,TTT',
-      'TT,,TT,,,....,,,TT,,,,TT',
-      'T,,,,,,,,....,,,,,,,,,TT',
-      'T,,,~~~~,....,,,,,T,,,TT',
-      'T,,,~~~~,....,,,,,,,,,TT',
-      'T,,,,,,,,........,,,,,TT',
-      'T,,,T,,,,,,,....,,,,,,TT',
-      'T,,,,,,,,,,,....,,,T,,TT',
-      'T,,.............,,,,,,TT',
-      'T,,,,,,,,,,,,,,,,,,,,TTT',
-      'TTTTTTTTTTTTTTTTTTTTTTTT'
+      'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+      'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+      'TT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,TT',
+      'TT,,,,,,,,,,,,,,,,,,,FFFFFFFFFFFFFF,,,,,,,,,,,,,,,,,,,TT',
+      'TT,,T,TTTTT,TTT,,,,,,FFFFFFFFFFFFFF,,,,,T,TTTTT,TTTT,,TT',
+      'TT,,,TT,TT,TT,T,,,,,,FFF........FFF,,,,,,TT,TT,TT,TT,,TT',
+      'TT,,TTTTT,TTTTT,,,,,,FFF........FFF,,,,,TTTTT,TTTTT,,,TT',
+      'TT,,T,TT,TT,TT,.......FF........FF........TT,TT,TT,T,,TT',
+      'TT,,TTT,TTTTT,T.......FF........FF........T,TTTTT,TT,,TT',
+      'TT,,TT,TT,TT,TT..,,,,FFFFFF..FFFFFF,,,,,..,TT,TT,TT,,,TT',
+      'TT,,T,TTTTT,TTT..,,,,,,,,,,..,,,,,,,,,,,..TTTTT,TTTT,,TT',
+      'TT,,,,,,,,,,,,,..,,,,,,,,,,..,,,,,,,,,,,..,,,,,,,,,,,,TT',
+      'TT~~~~~~~~~~~~~DD~,,,,,,,,,DD,,,,,,,~~~~DD~~~~~~~~~~~~TT',
+      'TT~~~~~~~~~~~~~DD~~~~~~~~~~DD~~~~~~~~~~~DD~~~~~~~~~~~~TT',
+      'TT,,,,,,,,,,,,,..T~~~~~~~~~..~~~~~~~T,TT..,,,,,,,,,,,,TT',
+      'TT,,,,,,,,,,,,,..T,TT,,,,,,..,,,,,TT,TT,..,,,,,,,,,,,,TT',
+      'TT,,T,TTTTT,T,,..,TTTT,,,,,..,,,,,T,TTTT..TTTTT,TTTT,,TT',
+      'TT,,,TT,TT,TT,,..TT,TT,,,,,..,,,,,,TT,TT..T,TT,TT,TT,,TT',
+      'TT,,TTTTT,TTT,,..TTTT,,,,,,..,,,,,TTTTT,..TTT,TTTTT,,,TT',
+      'TT,,T,TT,TT,T,,..,TT,T,,,,,..,,,,,T,TT,T..TT,TT,TT,T,,TT',
+      'TT,,TTT,TTTTT,,..,,,,,,,,,,,,,,,,,,,,,,,..T,TTTTT,TT,,TT',
+      'TT,,TT,TT,TT,,,..,,,,,,,,,....,,,,,,,,,,..,TT,TT,TT,,,TT',
+      'TT,,T,TTTTT,T,............................TTTTT,TTTT,,TT',
+      'TT,,,TT,TT,TT,............................T,TT,TT,TT,,TT',
+      'TT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,TTT,TTTTT,,,TT',
+      'TT,,,,,,.........,TT,TT,T,,..,,,,TT,TT,,.........,,,,,TT',
+      'TT,,,,,,.........,T,TTTTT,,..,,,TTTTT,T,.........,,,,,TT',
+      'TT,,,,,,,,,,,,,,,,,TT,TT,,,..,,,T,TT,TT,,,,,,,,,,,,,,,TT',
+      'TT,,T,TTTTT,T,,,,,TTTTT,T,,..,,,TTT,TTT,,,,TTTT,TTTT,,TT',
+      'TT,,,TT,TT,TT,,,,,T,TT,TT,,..,,,TT,TT,T,,,,,TT,TT,TT,,TT',
+      'TT,,TTTTT,TTT,,,,,TTT,TTT,,..,,,T,TTTTT,,,,TT,TTTTT,,,TT',
+      'TT,,T,TT,TT,T,,,,,,,,,,,,,,..,,,,,,,,,,,,,,T,TT,TT,T,,TT',
+      'TT,,TTT,TTTTT,,,,,,,,,,,,,,..,,,,,,,,,,,,,,,TTTTT,TT,,TT',
+      'TT,,TT,TT,TT,,,,,,,,,,,,,,,..,,,,,,,,,,,,,,TT,TT,TT,,,TT',
+      'TTTTTTTTTTTTTTTTTTTTTTTTTTTEETTTTTTTTTTTTTTTTTTTTTTTTTTT',
+      'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT'
     ],
-    signs: [{ x: 11, y: 4, text: '⚠ 黒晶の牙狼の縄張り' }],
+    warps: [
+      { x: 27, y: 34, toMap: 'world_1', toX: 14.5, toY: 18.5, isExit: true },
+      { x: 28, y: 34, toMap: 'world_1', toX: 14.5, toY: 18.5, isExit: true }
+    ],
+    signs: [
+      { x: 27, y: 31, text: '🌲 静寂の緑野（南入口）' },
+      { x: 27, y: 14, text: '🌉 緑野の川・中央橋' },
+      { x: 27, y: 9,  text: '⚠ 黒晶の牙狼の縄張り' }
+    ],
     objects: [
-      { id: 'ev_pico', type: 'pico_event', x: 11.5, y: 10.5, sprite: 'pico', name: '結晶スライム' },
-      { id: 'g_1_1_a', type: 'gather', x: 6.5, y: 11.5, sprite: 'crystal', drops: ['blue_shard', 'iron_ore'], label: '蒼晶の露頭' },
-      { id: 'c_1_1_b', type: 'chest', x: 19.5, y: 10.5, sprite: 'chest', drops: ['rec_r1', 'potion'], label: '古びた補給箱' },
-      { id: 'g_1_1_c', type: 'gather', x: 5.5, y: 5.5, sprite: 'crystal', drops: ['iron_ore', 'fire_stone'], label: '赤熱の鉱脈' },
-      { id: 'b_1_1', type: 'boss', x: 11.5, y: 2.5, sprite: 'boss_wolf', enemyId: 'boss_wolf', name: '黒晶の牙狼' }
+      {"id": "ev_pico", "type": "pico_event", "x": 27.5, "y": 22.0, "sprite": "pico", "name": "結晶スライム"},
+      {"id": "g_1_1_a", "type": "gather", "x": 10.5, "y": 25.5, "sprite": "crystal", "drops": ["blue_shard", "iron_ore"], "label": "西の森の蒼晶露頭"},
+      {"id": "c_1_1_b", "type": "chest", "x": 47.5, "y": 25.5, "sprite": "chest", "drops": ["rec_r1", "potion"], "label": "古びた補給箱"},
+      {"id": "g_1_1_c", "type": "gather", "x": 16.5, "y": 6.5, "sprite": "crystal", "drops": ["iron_ore", "fire_stone"], "label": "北西の赤熱鉱脈"},
+      {"id": "c_1_1_d", "type": "chest", "x": 39.5, "y": 6.5, "sprite": "chest", "drops": ["hipotion", "ether"], "label": "川向こうの宝箱"},
+      {"id": "g_1_1_e", "type": "gather", "x": 36.5, "y": 21.5, "sprite": "crystal", "drops": ["blue_shard", "light_stone"], "label": "光る結晶石"},
+      {"id": "c_1_1_f", "type": "chest", "x": 15.5, "y": 31.5, "sprite": "chest", "drops": ["potion", "iron_ore"], "label": "南西の忘れ物箱"},
+      {"id": "b_1_1", "type": "boss", "x": 27.5, "y": 5.5, "sprite": "boss_wolf", "enemyId": "boss_wolf", "name": "黒晶の牙狼"}
     ]
   },
   '1-2': {
     id: '1-2', name: 'エリア1-2：沈黙の時計塔', isTown: false, isInterior: false,
     w: 24, h: 16, startX: 11.5, startY: 13.5,
-    mobs: ['automata', 'ghost'],
+    mobs: ['automata', 'ghost', 'spider'],
     skyTop: '#0f172a', skyMid: '#1e293b', groundCol: '#334155',
     tiles: [
       '########################',
@@ -1839,7 +1929,7 @@ const MAPS = {
   '1-3': {
     id: '1-3', name: 'エリア1-3：大聖堂跡・霧の祭壇', isTown: false, isInterior: false,
     w: 24, h: 16, startX: 11.5, startY: 13.5,
-    mobs: ['gargoyle', 'ghost'],
+    mobs: ['gargoyle', 'ghost', 'knight'],
     skyTop: '#1a0b2e', skyMid: '#3b1764', groundCol: '#1e1b4b',
     tiles: [
       '########################',
@@ -2263,6 +2353,15 @@ function enterMap(mapId, sx, sy, withFade = false) {
 }
 
 function warpToTown() { enterMap('town', 39.5, 44.5, true); showToast('飛空艇で港町ルミナへ帰還した！'); }
+function returnToWorldMap() {
+  const exitCoords = {
+    '1-1': { x: 14.5, y: 18.5 },
+    '1-2': { x: 26.5, y: 12.5 },
+    '1-3': { x: 38.5, y: 17.5 }
+  };
+  const pos = exitCoords[mapState.mapId] || { x: 9.5, y: 26.5 };
+  enterMap('world_1', pos.x, pos.y, true);
+}
 
 function isObjectHidden(obj) {
   if (obj.id === 'npc_kyle' && state.flags.kyleJoined) return true;
@@ -2345,9 +2444,9 @@ function updatePlayerMovement() {
 
       if (!map.isTown && map.mobs) {
         mapState.encDist += step;
-        if (mapState.encDist > 5.5) {
+        if (mapState.encDist > 7.8) {
           const ch = map.tiles[Math.floor(mapState.py)][Math.floor(mapState.px)];
-          if ((ch === ',' || ch === 'F') && Math.random() < 0.018) {
+          if ((ch === ',' || ch === 'F') && Math.random() < 0.013) {
             mapState.encDist = 0;
             const pool = map.mobs;
             const e1 = pool[Math.floor(Math.random() * pool.length)];
@@ -2427,8 +2526,8 @@ function handleObjectInteraction(obj) {
   }
   if (obj.id === 'npc_tobio') { startDialogue([{ speaker: '同期トビオ', pixel: 'npc_tobio', text: 'よっアレン！ エリア1-1の奥に紫の角が生えたデカい狼がいるらしい。結晶槍や『部位狙い』で角を壊すのがコツだってさ！' }]); return; }
   if (obj.id === 'npc_noah') { startDialogue([{ speaker: '学者ノア', pixel: 'npc_noah', text: 'ふふ……空の民は『アーク』によって500年前の記憶を消されている。地上の遺跡に眠る古代レシピには、その真実の断片が刻まれているはずだ……。' }]); return; }
-  if (obj.id === 'npc_guard1') { startDialogue([{ speaker: '港の警備兵', pixel: 'npc_baldo', text: 'ここから先は飛空艇ドックだ。地上へ降りる時は、宿屋でしっかり休んでポーションを多めに持っていくんだぞ！' }]); return; }
-  if (obj.id === 'npc_girl1') { startDialogue([{ speaker: '町娘サクラ', pixel: 'npc_mia', text: '最近、浮遊石の揺れが少し大きくなった気がするの……。アレンくんたち開拓士が頼りだよ！' }]); return; }
+  if (obj.id === 'npc_guard1') { startDialogue([{ speaker: '港の警備兵', pixel: 'npc_knight', text: 'ここから先は飛空艇ドックだ。地上へ降りる時は、宿屋でしっかり休んでポーションを多めに持っていくんだぞ！' }]); return; }
+  if (obj.id === 'npc_girl1') { startDialogue([{ speaker: '町娘サクラ', pixel: 'npc_girl', text: '最近、浮遊石の揺れが少し大きくなった気がするの……。アレンくんたち開拓士が頼りだよ！' }]); return; }
   if (obj.id === 'npc_boy1') { startDialogue([{ speaker: '元気な少年', pixel: 'npc_tobio', text: 'ぼくも大きくなったら飛空艇に乗って雲の下へ行くんだ！ 結晶スライムって本当にいるの？' }]); return; }
   if (obj.id === 'npc_elder1') { startDialogue([{ speaker: '物知りな老人', pixel: 'npc_hermes', text: '天空の聖堂ではレベル40で上位職、レベル60でマスター職になれる。マスター職は転職できぬが、その分圧倒的な力を持つのじゃ。' }]); return; }
   if (obj.id === 'npc_mech1') { startDialogue([{ speaker: '資材管理人', pixel: 'npc_guts', text: 'ここは飛空艇の資材庫だ。関係者以外立ち入り禁止だぜ！ パーツの整備なら南のドックにいるガッツに頼んでくれ。' }]); return; }
@@ -2442,13 +2541,13 @@ function handleObjectInteraction(obj) {
     { speaker: '元・開拓士ゲンゾウ', pixel: 'npc_baldo', text: '武器のスキルLv強化は、武器より★が2つ低いレシピを使うと『消滅』の危険がある。高レア武器には必ず『アークの保護結晶』を持っておけ！' }
   ]); return; }
   if (obj.id === 'npc_scholar2') { startDialogue([{ speaker: '旅の記録官', pixel: 'npc_noah', text: 'この港町ルミナは、500年前に空へ逃れた人々が最初に築いた街なのです。古い家々には当時の名残が今も残っていますよ。' }]); return; }
-  if (obj.id === 'npc_merchant') { startDialogue([{ speaker: '行商人マルコ', pixel: 'npc_baldo', text: 'おっ、いい目をした若造だな！ 雑貨や防具が必要なら南の飛空艇ドックにいるガッツのところへ行くといいぜ。' }]); return; }
-  if (obj.id === 'npc_bard') { startDialogue([{ speaker: '吟遊詩人', pixel: 'npc_noah', text: '♪ 雲の彼方に眠る緑の大地〜 かつて人と獣が手を取り合った楽園〜 ……おや、失礼。古い歌を口ずさんでいただけさ。' }]); return; }
+  if (obj.id === 'npc_merchant') { startDialogue([{ speaker: '行商人マルコ', pixel: 'npc_merchant', text: 'おっ、いい目をした若造だな！ 雑貨や防具が必要なら南の飛空艇ドックにいるガッツのところへ行くといいぜ。' }]); return; }
+  if (obj.id === 'npc_bard') { startDialogue([{ speaker: '吟遊詩人', pixel: 'npc_bard', text: '♪ 雲の彼方に眠る緑の大地〜 かつて人と獣が手を取り合った楽園〜 ……おや、失礼。古い歌を口ずさんでいただけさ。' }]); return; }
   if (obj.id === 'npc_smith_app') { startDialogue([{ speaker: '鍛冶見習い', pixel: 'npc_guts', text: 'リナ親方の腕前はソラリス一だ！ 古代レシピを使ったスキル強化はハラハラするけど、成功すると別物みたいに強くなるんだぜ！' }]); return; }
   if (obj.id === 'npc_craft_w') { startDialogue([{ speaker: '職人の奥さん', pixel: 'npc_mia', text: 'この西の職人街は朝から晩までハンマーの音が響いて賑やかよ。鍛冶屋の裏に資材箱が置きっぱなしになってたわね。' }]); return; }
-  if (obj.id === 'npc_sister') { startDialogue([{ speaker: '聖堂のシスター', pixel: 'npc_mia', text: '星霊のご加護がありますように。この先の天空の聖堂では、新たな職業への道を授かることができます。' }]); return; }
-  if (obj.id === 'npc_knight1') { startDialogue([{ speaker: '天空騎士団員', pixel: 'npc_baldo', text: 'カイル元隊長はお前たちと組んだのか。あの方は斥候として超一流だ、背中を任せて間違いはないぞ！' }]); return; }
-  if (obj.id === 'npc_baker') { startDialogue([{ speaker: 'パン屋の娘', pixel: 'npc_mia', text: '焼きたての雲パンはいかがですか〜！ 隣の酒場『雲海亭』にも毎朝卸してるんですよ。' }]); return; }
+  if (obj.id === 'npc_sister') { startDialogue([{ speaker: '聖堂のシスター', pixel: 'npc_sister', text: '星霊のご加護がありますように。この先の天空の聖堂では、新たな職業への道を授かることができます。' }]); return; }
+  if (obj.id === 'npc_knight1') { startDialogue([{ speaker: '天空騎士団員', pixel: 'npc_knight', text: 'カイル元隊長はお前たちと組んだのか。あの方は斥候として超一流だ、背中を任せて間違いはないぞ！' }]); return; }
+  if (obj.id === 'npc_baker') { startDialogue([{ speaker: 'パン屋の娘', pixel: 'npc_girl', text: '焼きたての雲パンはいかがですか〜！ 隣の酒場『雲海亭』にも毎朝卸してるんですよ。' }]); return; }
   if (obj.id === 'npc_drunk') { startDialogue([{ speaker: 'ほろ酔い開拓士', pixel: 'npc_baldo', text: 'ヒック……地上の『黒晶の牙狼』は角をへし折ってやると途端に大人しくなるんだ……覚えておきな……！' }]); return; }
   if (obj.id === 'npc_tailor') { startDialogue([{ speaker: '仕立て屋の主人', pixel: 'npc_hermes', text: '開拓士のコートは丈夫さが命じゃ。獣の毛皮が集まれば、もっと頑丈な防具も手に入るぞい。' }]); return; }
   if (obj.id === 'npc_kid2') { startDialogue([{ speaker: 'かけっこ少年', pixel: 'npc_tobio', text: 'わーい！ 街が広くなってかけっこし放題だー！ 東の展望台のほうにも何か落ちてたよ！' }]); return; }
@@ -2456,8 +2555,8 @@ function handleObjectInteraction(obj) {
   if (obj.id === 'npc_sailor1') { startDialogue([{ speaker: '飛空艇の操舵士', pixel: 'npc_guts', text: '今日の雲海は穏やかだ。いつでも地上へ降下できるぜ！ 準備ができたらガッツさんに声をかけてくれ。' }]); return; }
   if (obj.id === 'npc_sailor2') { startDialogue([{ speaker: '見習い船員', pixel: 'npc_tobio', text: '左右の小さな桟橋にも荷物が置いてあるんですよ。忘れ物がないか見てきてくれませんか？' }]); return; }
   if (obj.id === 'npc_barkeep') { startDialogue([
-    { speaker: '酒場のマスター', pixel: 'npc_baldo', text: 'いらっしゃい！ 酒場『雲海亭』へようこそ。開拓士たちの情報交換の場さ。' },
-    { speaker: '酒場のマスター', pixel: 'npc_baldo', text: '地上の戦闘が大変な時は、画面右上の『AUTO』ボタンを押すと仲間が自動で部位破壊や回復までやってくれるぜ。' }
+    { speaker: '酒場のマスター', pixel: 'npc_barkeep', text: 'いらっしゃい！ 酒場『雲海亭』へようこそ。開拓士たちの情報交換の場さ。' },
+    { speaker: '酒場のマスター', pixel: 'npc_barkeep', text: '地上の戦闘が大変な時は、画面右上の『AUTO』ボタンを押すと仲間が自動で部位破壊や回復までやってくれるぜ。' }
   ]); return; }
   if (obj.id === 'npc_hunter') { startDialogue([{ speaker: 'ベテラン狩人', pixel: 'npc_guts', text: '武器と職業には相性（S〜C）がある。アレンならブロードソード、リナなら魔導銃、カイルなら機巧双刃が相性Sで1.2倍の威力になるぞ！' }]); return; }
   if (obj.id === 'npc_traveler') { startDialogue([{ speaker: '噂好きの旅人', pixel: 'npc_tobio', text: 'エリア1-1にいる結晶スライムって、魔石を食べさせると属性が変わるらしいよ！ 敵の弱点に合わせると強いんだって！' }]); return; }
@@ -2466,6 +2565,9 @@ function handleObjectInteraction(obj) {
     { speaker: '古文書館の館長', pixel: 'npc_hermes', text: '不思議なことに、500年前の大戦の記録だけが不自然に欠落しておるのじゃ……まるで何者かに書き換えられたようにな。' }
   ]); return; }
   if (obj.id === 'npc_bookworm') { startDialogue([{ speaker: '歴史研究家', pixel: 'npc_noah', text: '地上の『沈黙の時計塔』や『大聖堂跡』に、失われた歴史の真実が眠っているはずです……！' }]); return; }
+  if (obj.id === 'npc_stall1') { startDialogue([{ speaker: '果物屋のおじさん', pixel: 'npc_merchant', text: 'へいらっしゃい！ 雲海で育った甘いソラリス・アップルだよ！ 広場の噴水を眺めながら食べると最高だぜ！' }]); return; }
+  if (obj.id === 'npc_knight2') { startDialogue([{ speaker: 'ドックの衛兵', pixel: 'npc_knight', text: '地上の魔物は最近一段と凶暴化している。レベルや武器を十分に鍛えてからエリアの奥へ進むんだぞ！' }]); return; }
+  if (obj.id === 'npc_bard2') { startDialogue([{ speaker: '流しの楽師', pixel: 'npc_bard', text: '♪ 宿屋『止まり木』で羽を休め、酒場『雲海亭』で語らおう〜 今日も港町ルミナは賑やかさ！' }]); return; }
   if (obj.id === 'npc_camp_crew') { startDialogue([
     { speaker: '飛空艇の乗組員', pixel: 'npc_guts', text: 'ここが地上の降下キャンプだ！ 道なりに北へ進めば『エリア1-1：静寂の緑野』、川を渡れば『時計塔』、東の峠を越えれば『大聖堂跡』があるぜ！' },
     { speaker: '飛空艇の乗組員', pixel: 'npc_guts', text: 'ルミナへ戻りたくなったら、右上の『⚓ ルミナへ帰還』ボタンでいつでも飛空艇を呼べるからな！' }
@@ -2507,7 +2609,7 @@ function handleObjectInteraction(obj) {
   }
 }
 
-// ==================== CHUNK-CACHED 60FPS MAP RENDERER (v5.1) ====================
+// ==================== CHUNK-CACHED 60FPS MAP RENDERER (v5.2) ====================
 const CHUNK_TILES = 16; // 16x16 tiles per chunk (~704x704px) -> always stays well under iOS Safari GPU texture limits!
 let CHUNK_CACHE = { mapId: null, ts: 0, tilesetLoaded: false, chunks: {} };
 let CANVAS_METRICS = { mapW: 0, mapH: 0, btlW: 0, btlH: 0, dpr: 1, dirty: true };
@@ -2697,50 +2799,111 @@ function getOrBuildChunk(map, TS, cx, cy) {
           ctx.fillStyle = '#40916c'; ctx.fillRect(sx + 8, sy + 10, 6, 4); ctx.fillRect(sx + 30, sy + 32, 6, 4);
         }
       } else if (tile === 'W') {
-        ctx.fillStyle = '#6b4423'; ctx.fillRect(sx, sy, TS, TS);
-        ctx.fillStyle = '#57361a';
-        ctx.fillRect(sx, sy + 12, TS, 2); ctx.fillRect(sx, sy + 26, TS, 2); ctx.fillRect(sx, sy + 40, TS, 2);
+        // Rich wooden plank flooring with subtle grain & center carpet runner
+        ctx.fillStyle = '#784c27'; ctx.fillRect(sx, sy, TS, TS);
+        ctx.fillStyle = '#623c1d';
+        ctx.fillRect(sx, sy + 11, TS, 2); ctx.fillRect(sx, sy + 24, TS, 2); ctx.fillRect(sx, sy + 37, TS, 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.05)';
+        ctx.fillRect(sx + ((x * 13 + y * 7) % 16), sy + 2, 14, 8);
+        if (map.isInterior && x >= 5 && x <= 7 && y >= 4 && y <= 7) {
+          ctx.fillStyle = map.theme === 'forge' ? '#7f1d1d' : (map.theme === 'inn' ? '#9f1239' : '#1e3a8a');
+          ctx.fillRect(sx, sy, TS, TS);
+          ctx.strokeStyle = '#d4b475'; ctx.lineWidth = 1.5;
+          if (x === 5) { ctx.beginPath(); ctx.moveTo(sx + 3, sy); ctx.lineTo(sx + 3, sy + TS); ctx.stroke(); }
+          if (x === 7) { ctx.beginPath(); ctx.moveTo(sx + TS - 3, sy); ctx.lineTo(sx + TS - 3, sy + TS); ctx.stroke(); }
+        }
       } else if (tile === 'E') {
-        ctx.fillStyle = '#78350f'; ctx.fillRect(sx, sy, TS, TS);
-        ctx.fillStyle = '#b45309'; ctx.fillRect(sx + 6, sy + 10, TS - 12, TS - 16);
-        ctx.fillStyle = '#fde047'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = map.isInterior ? '#784c27' : '#2d6a4f'; ctx.fillRect(sx, sy, TS, TS);
+        ctx.fillStyle = '#b45309'; ctx.fillRect(sx + 5, sy + 8, TS - 10, TS - 14);
+        ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 1.5; ctx.strokeRect(sx + 5, sy + 8, TS - 10, TS - 14);
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 10.5px sans-serif'; ctx.textAlign = 'center';
         ctx.fillText('▼EXIT', sx + TS / 2, sy + TS - 12);
       } else if (tile === 'F') {
-        ctx.fillStyle = map.id === '1-3' ? '#312e81' : (map.id === 'int_temple' ? '#cbd5e1' : '#475569');
+        ctx.fillStyle = map.id === '1-3' ? '#312e81' : (map.id === 'int_temple' ? '#cbd5e1' : '#576270');
         ctx.fillRect(sx, sy, TS, TS);
         ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.strokeRect(sx, sy, TS, TS);
-        if (map.id === 'int_temple' && x === 6) { ctx.fillStyle = '#1d4ed8'; ctx.fillRect(sx + 4, sy, TS - 8, TS); }
+        if (map.id === 'int_temple' && x >= 5 && x <= 7) {
+          ctx.fillStyle = '#1d4ed8'; ctx.fillRect(sx + (x===5?4:0), sy, TS - (x===5||x===7?4:0), TS);
+          ctx.fillStyle = '#fde047';
+          if (x === 5) ctx.fillRect(sx + 6, sy, 2, TS);
+          if (x === 7) ctx.fillRect(sx + TS - 8, sy, 2, TS);
+        }
       } else if (tile === 'D') {
         ctx.fillStyle = '#7c4a21'; ctx.fillRect(sx, sy, TS, TS);
         ctx.fillStyle = '#451a03';
         ctx.fillRect(sx, sy + 10, TS, 2); ctx.fillRect(sx, sy + 26, TS, 2); ctx.fillRect(sx, sy + 42, TS, 2);
       } else if (tile === '#') {
-        if (TILESET._loaded) drawTileFromSheet(ctx, 1, map.isInterior ? 46 : 56, sx, sy, TS, TS);
-        else {
-          ctx.fillStyle = map.isInterior ? '#334155' : (map.id === '1-3' ? '#1e1b4b' : '#334155');
-          ctx.fillRect(sx, sy, TS, TS);
+        if (map.isInterior) {
+          // Polished interior wainscot wall + top molding + occasional framed window
+          ctx.fillStyle = map.theme === 'temple' ? '#94a3b8' : '#47362b'; ctx.fillRect(sx, sy, TS, TS);
+          ctx.fillStyle = map.theme === 'temple' ? '#e2e8f0' : '#7c5d47'; ctx.fillRect(sx + 2, sy + 4, TS - 4, TS - 12);
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(sx, sy, TS, 4);
+          if (y === 0 && (x === 3 || x === 9)) {
+            // Sunlight window
+            ctx.fillStyle = '#38bdf8'; ctx.fillRect(sx + 10, sy + 10, TS - 20, TS - 20);
+            ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2; ctx.strokeRect(sx + 10, sy + 10, TS - 20, TS - 20);
+          }
+        } else if (TILESET._loaded) {
+          drawTileFromSheet(ctx, 1, 56, sx, sy, TS, TS);
+        } else {
+          ctx.fillStyle = map.id === '1-3' ? '#1e1b4b' : '#334155'; ctx.fillRect(sx, sy, TS, TS);
           ctx.fillStyle = '#1e293b'; ctx.fillRect(sx + 4, sy + 4, TS - 8, TS - 8);
         }
       } else if (tile === 'C') {
-        ctx.fillStyle = '#6b4423'; ctx.fillRect(sx, sy, TS, TS);
-        ctx.fillStyle = '#92400e'; ctx.fillRect(sx, sy + 8, TS, TS - 14);
-        ctx.fillStyle = '#b45309'; ctx.fillRect(sx, sy + 8, TS, 8);
+        // Polished wooden shop/tavern counter with gold trim & mugs/papers
+        ctx.fillStyle = '#623c1d'; ctx.fillRect(sx, sy, TS, TS);
+        ctx.fillStyle = '#78350f'; ctx.fillRect(sx, sy + 6, TS, TS - 10);
+        ctx.fillStyle = '#b45309'; ctx.fillRect(sx, sy + 6, TS, 12);
+        ctx.fillStyle = '#fde68a'; ctx.fillRect(sx, sy + 17, TS, 2);
+        if (x % 2 === 0) { ctx.fillStyle = '#e2e8f0'; ctx.fillRect(sx + 14, sy + 8, 8, 8); }
       } else if (tile === 'A') {
-        ctx.fillStyle = map.id === 'int_temple' ? '#cbd5e1' : '#57361a';
+        ctx.fillStyle = map.id === 'int_temple' ? '#cbd5e1' : '#623c1d';
         ctx.fillRect(sx, sy, TS, TS);
         if (map.theme === 'forge') {
-          ctx.fillStyle = '#334155'; ctx.fillRect(sx + 4, sy + 4, TS - 8, TS - 8);
+          // Stone brick hearth / forge furnace & anvil
+          ctx.fillStyle = '#334155'; ctx.fillRect(sx + 3, sy + 3, TS - 6, TS - 6);
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(sx + 8, sy + 8, TS - 16, TS - 14);
           ctx.fillStyle = '#f97316'; ctx.fillRect(sx + 12, sy + 14, TS - 24, TS - 22);
+          ctx.fillStyle = '#fde047'; ctx.fillRect(sx + 16, sy + 18, TS - 32, TS - 28);
         } else if (map.theme === 'temple') {
-          ctx.fillStyle = '#e2e8f0'; ctx.fillRect(sx + 4, sy + 6, TS - 8, TS - 10);
-          ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(sx + TS / 2, sy + TS / 2, 10, 0, Math.PI * 2); ctx.fill();
+          if (map.id === 'int_archive') {
+            // Colorful bookshelf
+            ctx.fillStyle = '#451a03'; ctx.fillRect(sx + 4, sy + 3, TS - 8, TS - 6);
+            const cols = ['#ef4444','#3b82f6','#22c55e','#eab308','#a855f7'];
+            for (let b = 0; b < 5; b++) {
+              ctx.fillStyle = cols[(b + x) % 5]; ctx.fillRect(sx + 7 + b * 7, sy + 7, 5, 13);
+              ctx.fillStyle = cols[(b + y + 2) % 5]; ctx.fillRect(sx + 7 + b * 7, sy + 24, 5, 13);
+            }
+          } else {
+            // Marble altar with glowing crystal orb
+            ctx.fillStyle = '#f8fafc'; ctx.fillRect(sx + 4, sy + 6, TS - 8, TS - 10);
+            ctx.strokeStyle = '#d4b475'; ctx.lineWidth = 2; ctx.strokeRect(sx + 4, sy + 6, TS - 8, TS - 10);
+            ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(sx + TS / 2, sy + TS / 2, 10, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(sx + TS / 2 - 3, sy + TS / 2 - 3, 4, 0, Math.PI * 2); ctx.fill();
+          }
         } else if (map.theme === 'inn') {
-          ctx.fillStyle = '#78350f'; ctx.fillRect(sx + 6, sy + 4, TS - 12, TS - 6);
-          ctx.fillStyle = '#f8fafc'; ctx.fillRect(sx + 10, sy + 8, TS - 20, 12);
-          ctx.fillStyle = '#e11d48'; ctx.fillRect(sx + 10, sy + 20, TS - 20, 22);
+          if (y === 4) {
+            // Cozy dining table with tablecloth
+            ctx.fillStyle = '#78350f'; ctx.fillRect(sx + 4, sy + 8, TS - 8, TS - 14);
+            ctx.fillStyle = '#fef3c7'; ctx.fillRect(sx + 8, sy + 10, TS - 16, TS - 20);
+          } else {
+            // Cozy bed with pillow & red quilt
+            ctx.fillStyle = '#451a03'; ctx.fillRect(sx + 5, sy + 3, TS - 10, TS - 5);
+            ctx.fillStyle = '#f8fafc'; ctx.fillRect(sx + 9, sy + 7, TS - 18, 12);
+            ctx.fillStyle = '#e11d48'; ctx.fillRect(sx + 9, sy + 19, TS - 18, TS - 24);
+            ctx.fillStyle = '#fda4af'; ctx.fillRect(sx + 9, sy + 19, TS - 18, 4);
+          }
         } else {
-          ctx.fillStyle = '#78350f'; ctx.fillRect(sx + 6, sy + 8, TS - 12, TS - 14);
-          ctx.fillStyle = '#fde68a'; ctx.fillRect(sx + 12, sy + 14, TS - 24, 14);
+          // Guild / Tavern wooden tables & bookshelves
+          if (y === 1) {
+            ctx.fillStyle = '#451a03'; ctx.fillRect(sx + 4, sy + 3, TS - 8, TS - 6);
+            ctx.fillStyle = '#b45309'; ctx.fillRect(sx + 8, sy + 8, TS - 16, 12);
+            ctx.fillStyle = '#dc2626'; ctx.fillRect(sx + 8, sy + 24, TS - 16, 12);
+          } else {
+            ctx.fillStyle = '#78350f'; ctx.fillRect(sx + 5, sy + 7, TS - 10, TS - 12);
+            ctx.fillStyle = '#b45309'; ctx.fillRect(sx + 8, sy + 10, TS - 16, TS - 20);
+            ctx.fillStyle = '#fde68a'; ctx.fillRect(sx + 16, sy + 16, 10, 8);
+          }
         }
       } else if (tile === 'T') {
         if (TILESET._loaded) {
@@ -2773,6 +2936,45 @@ function getOrBuildChunk(map, TS, cx, cy) {
     for (const b of map.buildings) {
       if (b.x + b.w < tx0 - 1 || b.x > tx1 + 1 || b.y + b.h < ty0 - 1 || b.y > ty1 + 1) continue;
       drawStaticBuildingToChunk(ctx, b, TS, offX, offY);
+    }
+  }
+
+  // 3.5. Town Props (Fountain base, Flowers, Benches, Stalls, Lamps, Barrels)
+  if (map.props) {
+    for (const pr of map.props) {
+      if (pr.x < tx0 - 2 || pr.x > tx1 + 2 || pr.y < ty0 - 2 || pr.y > ty1 + 2) continue;
+      const px = Math.floor(pr.x * TS - offX), py = Math.floor(pr.y * TS - offY);
+      if (pr.type === 'fountain') {
+        const fw = TS * 2, fh = TS * 2;
+        ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.arc(px + fw / 2, py + fh / 2, fw * 0.48, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.arc(px + fw / 2, py + fh / 2, fw * 0.38, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.arc(px + fw / 2, py + fh / 2, fw * 0.14, 0, Math.PI * 2); ctx.fill();
+      } else if (pr.type === 'flowers') {
+        const fc = ['#f43f5e', '#facc15', '#38bdf8', '#fb923c'];
+        for (let k = 0; k < 5; k++) {
+          ctx.fillStyle = '#15803d'; ctx.fillRect(px + 6 + k * 7, py + 12 + (k % 2) * 14, 5, 5);
+          ctx.fillStyle = fc[(k + pr.x) % 4]; ctx.beginPath(); ctx.arc(px + 9 + k * 7, py + 12 + (k % 2) * 14, 4, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (pr.type === 'bench') {
+        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(px + 4, py + TS - 10, TS - 8, 6);
+        ctx.fillStyle = '#78350f'; ctx.fillRect(px + 5, py + 14, TS - 10, 14);
+        ctx.fillStyle = '#b45309'; ctx.fillRect(px + 5, py + 10, TS - 10, 7);
+        ctx.fillStyle = '#451a03'; ctx.fillRect(px + 8, py + 28, 5, 8); ctx.fillRect(px + TS - 13, py + 28, 5, 8);
+      } else if (pr.type === 'stall') {
+        ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(px + 2, py + TS - 6, TS - 4, 6);
+        ctx.fillStyle = '#78350f'; ctx.fillRect(px + 4, py + 22, TS - 8, TS - 26);
+        ctx.fillStyle = pr.color || '#dc2626'; ctx.fillRect(px + 1, py + 4, TS - 2, 18);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(px + 9, py + 4, 8, 18); ctx.fillRect(px + 25, py + 4, 8, 18);
+      } else if (pr.type === 'lamp') {
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(px + TS / 2 - 2, py + 10, 4, TS - 14);
+        ctx.fillStyle = '#334155'; ctx.fillRect(px + TS / 2 - 6, py + TS - 8, 12, 4);
+        ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(px + TS / 2, py + 10, 6, 0, Math.PI * 2); ctx.fill();
+      } else if (pr.type === 'barrel') {
+        ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.ellipse(px + TS / 2, py + TS / 2 + 4, 13, 15, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.ellipse(px + TS / 2, py + TS / 2 - 4, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
+      }
     }
   }
 
@@ -2852,6 +3054,25 @@ function drawMapCanvas() {
       }
     }
   }
+  if (map.props) {
+    for (const pr of map.props) {
+      const px = pr.x * TS - camX, py = pr.y * TS - camY;
+      if (px < -120 || py < -120 || px > W + 120 || py > H + 120) continue;
+      if (pr.type === 'fountain') {
+        const cx = px + TS, cy = py + TS;
+        const r1 = 10 + (globalTick * 0.6) % 24;
+        ctx.strokeStyle = `rgba(224, 242, 254, ${Math.max(0, 0.7 - r1 / 36)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(cx, cy, r1, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath(); ctx.arc(cx, cy - 6 - Math.abs(Math.sin(globalTick * 0.14)) * 10, 5, 0, Math.PI * 2); ctx.fill();
+      } else if (pr.type === 'lamp') {
+        const a = 0.14 + Math.sin(globalTick * 0.09 + pr.x) * 0.04;
+        ctx.fillStyle = `rgba(254, 240, 138, ${a})`;
+        ctx.beginPath(); ctx.arc(px + TS / 2, py + 10, 18, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
 
   // 3. Depth-sorted Entities (with viewport culling!)
   const drawables = [];
@@ -2889,6 +3110,7 @@ function drawMapCanvas() {
       const f = (globalTick % 36 < 18) ? 0 : 1;
       const szW = obj.type === 'boss' ? 54 : 42, szH = obj.type === 'boss' ? 70 : 56;
       if (!drawPartySheetSprite(ctx, obj.sprite, 'down', sx, sy, obj.type === 'pico_event', globalTick * 0.12) &&
+          !drawBossSheetSprite(ctx, obj.sprite, sx, sy) &&
           !drawNpcSheetSprite(ctx, obj.sprite, sx, sy)) {
         const sp = getHiPixelSprite(obj.sprite, 'down', (obj.type === 'boss' || obj.type === 'pico_event' || obj.type === 'gather') ? f : 0);
         ctx.drawImage(sp, sx - szW / 2, sy - szH + 6, szW, szH);
@@ -2999,9 +3221,9 @@ function openDockMenuModal() {
     <div style="font-size:12px; color:#38bdf8; margin-bottom:10px;">整備士ガッツ：「おっ、地上への降下か？ それとも補給やピコのおやつか？」</div>
     <div class="list-card" style="border-color:#6ee7b7; background:rgba(6,78,59,0.35);"><div><strong style="color:#6ee7b7;">🌍 地上ワールドマップへ降下する（おすすめ）</strong><br><small style="color:#cbd5e1;">広大な地上世界を歩いて探索し、エリア1-1〜1-3へ直接向かいます！</small></div><button class="btn-sm" style="background:#059669; border-color:#6ee7b7;" onclick="closeModal(); enterMap('world_1', 9.5, 26.5, true);">ワールドへ降下</button></div>
     <div style="font-size:11px; color:#94a3b8; margin:6px 0 4px;">▼ 各エリアへ直接ファストトラベル</div>
-    <div class="list-card"><div><strong>エリア1-1：静寂の緑野</strong> <span class="badge">推奨 Lv.1〜5</span><br><small style="color:#94a3b8;">最初の地上フィールド。結晶スライム『ピコ』との出会いと中ボス『黒晶の牙狼』</small></div><button class="btn-sm" style="background:#b45309;" onclick="closeModal(); enterMap('1-1', undefined, undefined, true);">直接降下</button></div>
-    <div class="list-card"><div><strong>エリア1-2：沈黙の時計塔</strong> <span class="badge">推奨 Lv.5〜9</span><br><small style="color:#94a3b8;">500年前の古代遺跡。中ボス『旧文明の守護機兵』が眠る</small></div><button class="btn-sm" style="background:#b45309;" ${f.bossWolfDefeated?'':'disabled'} onclick="closeModal(); enterMap('1-2', undefined, undefined, true);">${f.bossWolfDefeated?'降下する':'1-1ボス撃破で解放'}</button></div>
-    <div class="list-card"><div><strong>エリア1-3：大聖堂跡・霧の祭壇</strong> <span class="badge">推奨 Lv.9〜12</span><br><small style="color:#94a3b8;">第1章クライマックス。ボス『瘴翼のグリフォン』との決戦</small></div><button class="btn-sm" style="background:#b45309;" ${f.bossGolemDefeated?'':'disabled'} onclick="closeModal(); enterMap('1-3', undefined, undefined, true);">${f.bossGolemDefeated?'降下する':'1-2ボス撃破で解放'}</button></div>
+    <div class="list-card"><div><strong>エリア1-1：静寂の緑野</strong> <span class="badge">推奨 Lv.5〜10</span><br><small style="color:#94a3b8;">最初の地上フィールド。結晶スライム『ピコ』との出会いと中ボス『黒晶の牙狼』</small></div><button class="btn-sm" style="background:#b45309;" onclick="closeModal(); enterMap('1-1', undefined, undefined, true);">直接降下</button></div>
+    <div class="list-card"><div><strong>エリア1-2：沈黙の時計塔</strong> <span class="badge">推奨 Lv.11〜15</span><br><small style="color:#94a3b8;">500年前の古代遺跡。中ボス『旧文明の守護機兵』が眠る</small></div><button class="btn-sm" style="background:#b45309;" ${f.bossWolfDefeated?'':'disabled'} onclick="closeModal(); enterMap('1-2', undefined, undefined, true);">${f.bossWolfDefeated?'降下する':'1-1ボス撃破で解放'}</button></div>
+    <div class="list-card"><div><strong>エリア1-3：大聖堂跡・霧の祭壇</strong> <span class="badge">推奨 Lv.16〜20</span><br><small style="color:#94a3b8;">第1章クライマックス。ボス『瘴翼のグリフォン』との決戦</small></div><button class="btn-sm" style="background:#b45309;" ${f.bossGolemDefeated?'':'disabled'} onclick="closeModal(); enterMap('1-3', undefined, undefined, true);">${f.bossGolemDefeated?'降下する':'1-2ボス撃破で解放'}</button></div>
     <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="openShopModal()">🧪 雑貨屋・防具購入 ＆ ピコ魔石給餌へ</button></div>
   `);
 }
