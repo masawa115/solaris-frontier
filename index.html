@@ -557,7 +557,7 @@
 <div id="game-wrapper">
   <!-- Top Bar -->
   <div id="top-bar">
-    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v5.5</small></div>
+    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v5.6</small></div>
     <div class="top-stats">
       <span class="badge" id="hdr-loc">タイトル</span>
       <span class="badge" id="hdr-gold">500 G</span>
@@ -587,7 +587,7 @@
         <button class="btn-primary" onclick="startNewGame()">はじめから（オープニングへ）</button>
         <button class="btn-primary" id="btn-continue" style="background:#1e293b; border-color:#64748b;" onclick="loadGame()">つづきから</button>
       </div>
-      <div class="credit-text">v5.5 / MapChip: Pipoya</div>
+      <div class="credit-text">v5.6 / MapChip: Pipoya</div>
     </div>
 
     <!-- Opening Cutscene / Video Screen -->
@@ -2808,7 +2808,7 @@ function handleObjectInteraction(obj) {
   }
 }
 
-// ==================== CHUNK-CACHED 60FPS MAP RENDERER (v5.5) ====================
+// ==================== CHUNK-CACHED 60FPS MAP RENDERER (v5.6) ====================
 const CHUNK_TILES = 16; // 16x16 tiles per chunk (~704x704px) -> always stays well under iOS Safari GPU texture limits!
 let CHUNK_CACHE = { mapId: null, ts: 0, tilesetLoaded: false, chunks: {} };
 let CANVAS_METRICS = { mapW: 0, mapH: 0, btlW: 0, btlH: 0, dpr: 1, dirty: true };
@@ -3151,16 +3151,26 @@ function getOrBuildChunk(map, TS, cx, cy) {
     }
   }
 
-  // 3.4. Detailed Interior Furniture, Rugs, Sunbeams & Wall Decor
+  // 3.4. Real Pipoya TILESET Interior Furniture, Rugs, Sunbeams & Wall Decor (v5.6)
   if (map.interiorProps) {
-    // Pass 1: Floor Rugs & Window Sunbeams
+    // Pass 1: Floor Rugs (using real TILESET carpet tiles when loaded) & Window Sunbeams
     for (const pr of map.interiorProps) {
       if (pr.type === 'rug') {
         const rx = Math.floor(pr.x * TS - offX), ry = Math.floor(pr.y * TS - offY);
         const rw = pr.w * TS, rh = pr.h * TS;
-        ctx.fillStyle = pr.color || '#7f1d1d'; ctx.fillRect(rx + 4, ry + 4, rw - 8, rh - 8);
-        ctx.strokeStyle = '#d4b475'; ctx.lineWidth = 2; ctx.strokeRect(rx + 8, ry + 8, rw - 16, rh - 16);
-        ctx.strokeStyle = 'rgba(253,230,138,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(rx + 12, ry + 12, rw - 24, rh - 24);
+        if (TILESET._loaded && (pr.color === '#7f1d1d' || pr.color === '#9f1239' || pr.color === '#7c2d12')) {
+          for (let gy = 0; gy < pr.h; gy++) {
+            for (let gx = 0; gx < pr.w; gx++) {
+              const tc = (gx === 0) ? 5 : (gx === pr.w - 1) ? 7 : 6;
+              const tr = (gy === 0) ? 97 : (gy === pr.h - 1) ? 99 : 98;
+              drawTileFromSheet(ctx, tc, tr, rx + gx * TS, ry + gy * TS, TS, TS);
+            }
+          }
+        } else {
+          ctx.fillStyle = pr.color || '#7f1d1d'; ctx.fillRect(rx + 4, ry + 4, rw - 8, rh - 8);
+          ctx.strokeStyle = '#d4b475'; ctx.lineWidth = 2; ctx.strokeRect(rx + 8, ry + 8, rw - 16, rh - 16);
+          ctx.strokeStyle = 'rgba(253,230,138,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(rx + 12, ry + 12, rw - 24, rh - 24);
+        }
       } else if (pr.type === 'window_beam') {
         const bx = Math.floor(pr.x * TS - offX), by = Math.floor(pr.y * TS - offY);
         const grad = ctx.createLinearGradient(bx, by, bx + TS * 0.8, by + TS * 1.6);
@@ -3172,92 +3182,65 @@ function getOrBuildChunk(map, TS, cx, cy) {
         ctx.closePath(); ctx.fill();
       }
     }
-    // Pass 2: Detailed 16-bit Furniture Props
+    // Pass 2: Real Pipoya TILESET Furniture Props (with crisp fallback)
     for (const pr of map.interiorProps) {
       if (pr.type === 'rug' || pr.type === 'window_beam') continue;
       if (pr.x < tx0 - 1 || pr.x > tx1 + 1 || pr.y < ty0 - 1 || pr.y > ty1 + 1) continue;
       const px = Math.floor(pr.x * TS - offX), py = Math.floor(pr.y * TS - offY);
-      if (pr.type === 'fireplace' || pr.type === 'forge_fire') {
-        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(px + 2, py + TS - 6, TS - 4, 6);
-        ctx.fillStyle = '#475569'; ctx.fillRect(px + 2, py - 10, TS - 4, TS + 6);
-        ctx.fillStyle = '#64748b'; ctx.fillRect(px + 4, py - 8, TS - 8, 8);
-        ctx.fillStyle = '#1e293b'; ctx.fillRect(px + 9, py + 8, TS - 18, TS - 14);
-        ctx.fillStyle = '#ea580c'; ctx.fillRect(px + 12, py + 16, TS - 24, TS - 22);
-        ctx.fillStyle = '#facc15'; ctx.fillRect(px + 16, py + 22, TS - 32, TS - 28);
-      } else if (pr.type === 'anvil') {
+      if (TILESET._loaded) {
+        if (pr.type === 'forge_fire') {
+          drawTileFromSheet(ctx, 0, 100, px, py - Math.floor(TS * 0.65), TS * 2, Math.floor(TS * 1.65), 2, 2);
+          continue;
+        } else if (pr.type === 'fireplace') {
+          drawTileFromSheet(ctx, 0, 102, px, py - Math.floor(TS * 0.55), TS * 2, Math.floor(TS * 1.55), 2, 2);
+          continue;
+        } else if (pr.type === 'bookshelf') {
+          drawTileFromSheet(ctx, 0, 90, px, py - Math.floor(TS * 0.55), TS, Math.floor(TS * 1.55), 1, 2);
+          continue;
+        } else if (pr.type === 'liquor_shelf') {
+          drawTileFromSheet(ctx, 1, 90, px, py - Math.floor(TS * 0.2), TS, Math.floor(TS * 1.2), 1, 2);
+          continue;
+        } else if (pr.type === 'bed') {
+          drawTileFromSheet(ctx, 3, 96, px, py - Math.floor(TS * 0.35), TS, Math.floor(TS * 1.35), 1, 2);
+          continue;
+        } else if (pr.type === 'kitchen') {
+          drawTileFromSheet(ctx, 0, 94, px, py, TS, TS);
+          continue;
+        } else if (pr.type === 'table_wood' || pr.type === 'table_tavern' || pr.type === 'table_map' || pr.type === 'table_cloth') {
+          drawTileFromSheet(ctx, pr.type === 'table_cloth' ? 5 : 6, 86, px, py, TS, TS);
+          if (pr.type === 'table_map') {
+            ctx.fillStyle = '#fde68a'; ctx.fillRect(px + 10, py + 12, TS - 20, TS - 26);
+            ctx.fillStyle = '#0284c7'; ctx.fillRect(px + 14, py + 16, 8, 6);
+          } else if (pr.type === 'table_tavern') {
+            drawTileFromSheet(ctx, 4, 118, px + 8, py + 4, TS - 16, TS - 16);
+          }
+          continue;
+        } else if (pr.type === 'plant') {
+          drawTileFromSheet(ctx, 7, 113, px, py - Math.floor(TS * 0.45), TS, Math.floor(TS * 1.45), 1, 2);
+          continue;
+        } else if (pr.type === 'barrel') {
+          drawTileFromSheet(ctx, 0, 105, px, py, TS, TS);
+          continue;
+        } else if (pr.type === 'crate') {
+          drawTileFromSheet(ctx, 4, 105, px, py, TS, TS);
+          continue;
+        } else if (pr.type === 'pillar') {
+          drawTileFromSheet(ctx, 2, 111, px, py - Math.floor(TS * 0.65), TS, Math.floor(TS * 1.65), 1, 2);
+          continue;
+        } else if (pr.type === 'board') {
+          drawTileFromSheet(ctx, 3, 100, px, py, TS, TS);
+          continue;
+        } else if (pr.type === 'weapon_rack') {
+          drawTileFromSheet(ctx, 3, 90, px, py - Math.floor(TS * 0.45), TS, Math.floor(TS * 1.45), 1, 2);
+          continue;
+        }
+      }
+      // Fallback / specialized props (anvil, altar, candle)
+      if (pr.type === 'anvil') {
         ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(px + TS/2, py + TS - 8, 16, 6, 0, 0, Math.PI*2); ctx.fill();
         ctx.fillStyle = '#475569'; ctx.fillRect(px + 12, py + 24, TS - 24, 14);
         ctx.fillStyle = '#94a3b8'; ctx.fillRect(px + 6, py + 14, TS - 12, 12);
         ctx.fillStyle = '#cbd5e1'; ctx.fillRect(px + 6, py + 14, TS - 12, 4);
-      } else if (pr.type === 'weapon_rack') {
-        ctx.fillStyle = '#451a03'; ctx.fillRect(px + 4, py + 2, TS - 8, TS - 6);
-        ctx.fillStyle = '#78350f'; ctx.fillRect(px + 7, py + 6, TS - 14, TS - 14);
-        ctx.fillStyle = '#e2e8f0';
-        ctx.fillRect(px + 11, py + 8, 3, 26); ctx.fillRect(px + 22, py + 8, 3, 26); ctx.fillRect(px + 33, py + 8, 3, 26);
-        ctx.fillStyle = '#d97706';
-        ctx.fillRect(px + 9, py + 28, 7, 3); ctx.fillRect(px + 20, py + 28, 7, 3); ctx.fillRect(px + 31, py + 28, 7, 3);
-      } else if (pr.type === 'bookshelf') {
-        ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(px + 3, py + TS - 5, TS - 6, 5);
-        ctx.fillStyle = '#3f2212'; ctx.fillRect(px + 3, py - 8, TS - 6, TS + 4);
-        ctx.fillStyle = '#5c3317'; ctx.fillRect(px + 6, py - 4, TS - 12, TS - 4);
-        const cols = ['#ef4444','#3b82f6','#22c55e','#eab308','#a855f7','#f97316'];
-        for (let r = 0; r < 3; r++) {
-          const by = py - 2 + r * 14;
-          ctx.fillStyle = '#291509'; ctx.fillRect(px + 6, by + 11, TS - 12, 2);
-          for (let b = 0; b < 5; b++) {
-            ctx.fillStyle = cols[(b + r * 2 + pr.x) % 6];
-            ctx.fillRect(px + 8 + b * 6.5, by + (b % 2), 5, 11 - (b % 2));
-          }
-        }
-      } else if (pr.type === 'liquor_shelf') {
-        ctx.fillStyle = '#3f2212'; ctx.fillRect(px + 3, py + 4, TS - 6, TS - 8);
-        const bc = ['#22c55e','#f59e0b','#ef4444','#38bdf8'];
-        for (let b = 0; b < 4; b++) {
-          ctx.fillStyle = bc[(b + pr.x) % 4];
-          ctx.fillRect(px + 8 + b * 8, py + 12, 5, 14);
-          ctx.fillRect(px + 8 + b * 8, py + 30, 5, 10);
-        }
-      } else if (pr.type === 'board') {
-        ctx.fillStyle = '#78350f'; ctx.fillRect(px + 2, py + 6, TS - 4, TS - 12);
-        ctx.fillStyle = '#b45309'; ctx.fillRect(px + 5, py + 9, TS - 10, TS - 18);
-        ctx.fillStyle = '#fef3c7'; ctx.fillRect(px + 8, py + 12, 10, 12); ctx.fillRect(px + 22, py + 14, 12, 10);
-        ctx.fillStyle = '#ef4444'; ctx.fillRect(px + 12, py + 12, 2, 2); ctx.fillRect(px + 27, py + 14, 2, 2);
-      } else if (pr.type === 'bed') {
-        ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(px + 4, py + TS - 5, TS - 8, 6);
-        ctx.fillStyle = '#451a03'; ctx.fillRect(px + 5, py + 2, TS - 10, TS - 4);
-        ctx.fillStyle = '#f8fafc'; ctx.fillRect(px + 8, py + 6, TS - 16, 13);
-        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(px + 11, py + 8, TS - 22, 8);
-        ctx.fillStyle = '#dc2626'; ctx.fillRect(px + 8, py + 19, TS - 16, TS - 24);
-        ctx.fillStyle = '#fca5a5'; ctx.fillRect(px + 8, py + 19, TS - 16, 4);
-      } else if (pr.type === 'table_cloth' || pr.type === 'table_wood' || pr.type === 'table_tavern' || pr.type === 'table_map') {
-        ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(px + 3, py + TS - 8, TS - 6, 7);
-        ctx.fillStyle = '#5c2d10'; ctx.fillRect(px + 3, py + 8, TS - 6, TS - 14);
-        ctx.fillStyle = pr.type === 'table_cloth' ? '#fef3c7' : '#92400e';
-        ctx.fillRect(px + 5, py + 8, TS - 10, TS - 20);
-        if (pr.type === 'table_map') {
-          ctx.fillStyle = '#fde68a'; ctx.fillRect(px + 10, py + 12, TS - 20, TS - 28);
-          ctx.fillStyle = '#0284c7'; ctx.fillRect(px + 14, py + 16, 8, 6);
-        } else if (pr.type === 'table_tavern') {
-          ctx.fillStyle = '#f8fafc'; ctx.fillRect(px + 12, py + 13, 6, 8);
-          ctx.fillStyle = '#f59e0b'; ctx.fillRect(px + 13, py + 14, 4, 5);
-        }
-      } else if (pr.type === 'kitchen') {
-        ctx.fillStyle = '#5c2d10'; ctx.fillRect(px + 2, py + 4, TS - 4, TS - 8);
-        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(px + 5, py + 7, TS - 10, 14);
-        ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.arc(px + TS/2, py + 14, 7, 0, Math.PI*2); ctx.fill();
-      } else if (pr.type === 'plant') {
-        ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(px + TS/2, py + TS - 6, 12, 5, 0, 0, Math.PI*2); ctx.fill();
-        ctx.fillStyle = '#b45309'; ctx.fillRect(px + TS/2 - 8, py + TS - 18, 16, 12);
-        ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.arc(px + TS/2, py + TS - 24, 12, 0, Math.PI*2); ctx.fill();
-        ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(px + TS/2 - 4, py + TS - 28, 7, 0, Math.PI*2); ctx.fill();
-      } else if (pr.type === 'barrel') {
-        ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.ellipse(px + TS/2, py + TS/2 + 4, 13, 15, 0, 0, Math.PI*2); ctx.fill();
-        ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.5; ctx.stroke();
-        ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.ellipse(px + TS/2, py + TS/2 - 4, 11, 6, 0, 0, Math.PI*2); ctx.fill();
-      } else if (pr.type === 'crate') {
-        ctx.fillStyle = '#78350f'; ctx.fillRect(px + 8, py + 10, TS - 16, TS - 16);
-        ctx.strokeStyle = '#451a03'; ctx.lineWidth = 2; ctx.strokeRect(px + 8, py + 10, TS - 16, TS - 16);
-        ctx.beginPath(); ctx.moveTo(px + 8, py + 10); ctx.lineTo(px + TS - 8, py + TS - 6); ctx.stroke();
       } else if (pr.type === 'altar' || pr.type === 'altar_orb') {
         ctx.fillStyle = '#f8fafc'; ctx.fillRect(px + 2, py + 6, TS - 4, TS - 10);
         ctx.strokeStyle = '#d4b475'; ctx.lineWidth = 2; ctx.strokeRect(px + 2, py + 6, TS - 4, TS - 10);
@@ -3265,11 +3248,6 @@ function getOrBuildChunk(map, TS, cx, cy) {
           ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(px + TS/2, py + TS/2, 11, 0, Math.PI*2); ctx.fill();
           ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(px + TS/2 - 3, py + TS/2 - 3, 4, 0, Math.PI*2); ctx.fill();
         }
-      } else if (pr.type === 'pillar') {
-        ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(px + 8, py + TS - 6, TS - 14, 6);
-        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(px + 10, py - 12, TS - 20, TS + 8);
-        ctx.fillStyle = '#f8fafc'; ctx.fillRect(px + 13, py - 12, 6, TS + 8);
-        ctx.fillStyle = '#94a3b8'; ctx.fillRect(px + 7, py - 12, TS - 14, 6); ctx.fillRect(px + 7, py + TS - 8, TS - 14, 6);
       } else if (pr.type === 'candle') {
         ctx.fillStyle = '#d4b475'; ctx.fillRect(px + TS/2 - 2, py + 12, 4, TS - 18);
         ctx.fillRect(px + TS/2 - 8, py + TS - 8, 16, 4);
@@ -3285,10 +3263,14 @@ function getOrBuildChunk(map, TS, cx, cy) {
       const px = Math.floor(pr.x * TS - offX), py = Math.floor(pr.y * TS - offY);
       if (pr.type === 'fountain') {
         const fw = TS * 2, fh = TS * 2;
-        ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.arc(px + fw / 2, py + fh / 2, fw * 0.48, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 3; ctx.stroke();
-        ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.arc(px + fw / 2, py + fh / 2, fw * 0.38, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.arc(px + fw / 2, py + fh / 2, fw * 0.14, 0, Math.PI * 2); ctx.fill();
+        if (TILESET._loaded) {
+          drawTileFromSheet(ctx, 0, 114, px - Math.floor(TS * 0.35), py - Math.floor(TS * 0.1), Math.floor(TS * 2.7), Math.floor(TS * 2.1), 3, 2);
+        } else {
+          ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.arc(px + fw / 2, py + fh / 2, fw * 0.48, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 3; ctx.stroke();
+          ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.arc(px + fw / 2, py + fh / 2, fw * 0.38, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.arc(px + fw / 2, py + fh / 2, fw * 0.14, 0, Math.PI * 2); ctx.fill();
+        }
       } else if (pr.type === 'flowers') {
         const fc = ['#f43f5e', '#facc15', '#38bdf8', '#fb923c'];
         for (let k = 0; k < 5; k++) {
@@ -3310,9 +3292,11 @@ function getOrBuildChunk(map, TS, cx, cy) {
         ctx.fillStyle = '#334155'; ctx.fillRect(px + TS / 2 - 6, py + TS - 8, 12, 4);
         ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(px + TS / 2, py + 10, 6, 0, Math.PI * 2); ctx.fill();
       } else if (pr.type === 'barrel') {
-        ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.ellipse(px + TS / 2, py + TS / 2 + 4, 13, 15, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.5; ctx.stroke();
-        ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.ellipse(px + TS / 2, py + TS / 2 - 4, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
+        if (!drawTileFromSheet(ctx, 0, 105, px, py, TS, TS)) {
+          ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.ellipse(px + TS / 2, py + TS / 2 + 4, 13, 15, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.5; ctx.stroke();
+          ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.ellipse(px + TS / 2, py + TS / 2 - 4, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
+        }
       }
     }
   }
