@@ -595,7 +595,7 @@
 <div id="game-wrapper">
   <!-- Top Bar -->
   <div id="top-bar">
-    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v6.0</small></div>
+    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v6.1</small></div>
     <div class="top-stats">
       <span class="badge" id="hdr-loc">タイトル</span>
       <span class="badge" id="hdr-gold">500 G</span>
@@ -625,7 +625,7 @@
         <button class="btn-primary" onclick="startNewGame()">はじめから（オープニングへ）</button>
         <button class="btn-primary" id="btn-continue" style="background:#1e293b; border-color:#64748b;" onclick="loadGame()">つづきから</button>
       </div>
-      <div class="credit-text">v6.0 / MapChip: Pipoya</div>
+      <div class="credit-text">v6.1 / MapChip: Pipoya</div>
     </div>
 
     <!-- Opening Cutscene / Video Screen -->
@@ -2324,12 +2324,12 @@ const MAPS = {
     ],
     landmarks: [
       { id: 'lm_camp',  x: 9,  y: 27, w: 1, h: 1, col: 0, row: 10, label: '⛺ 飛空艇キャンプ', toMap: 'town_11', toX: 7.8, toY: 4.8 },
-      { id: 'lm_1_1',   x: 14, y: 17, w: 1, h: 1, col: 2, row: 2,  label: '🌲 1-1：静寂の緑野', toMap: 'field_28' },
+      { id: 'lm_1_1',   x: 14, y: 17, w: 1, h: 1, col: 2, row: 2,  label: '🌲 1-1：静寂の緑野', toMap: '1-1' },
       { id: 'lm_1_2',   x: 26, y: 10, w: 1, h: 2, col: 5, row: 9,  label: '🗼 1-2：沈黙の時計塔', toMap: '1-2', reqFlag: 'bossWolfDefeated', lockMsg: 'まずは西の『1-1：静寂の緑野』のボスを倒そう！' },
       { id: 'lm_1_3',   x: 38, y: 15, w: 2, h: 2, col: 3, row: 9,  label: '🏰 1-3：大聖堂跡', toMap: '1-3', reqFlag: 'bossGolemDefeated', lockMsg: 'まずは北の『1-2：沈黙の時計塔』のボスを倒そう！' }
     ],
     warps: [
-      { x: 14, y: 17, toMap: 'field_28' },
+      { x: 14, y: 17, toMap: '1-1' },
       { x: 26, y: 11, toMap: '1-2', reqFlag: 'bossWolfDefeated', lockMsg: 'まずは西の『1-1：静寂の緑野』のボスを倒そう！' },
       { x: 38, y: 16, toMap: '1-3', reqFlag: 'bossGolemDefeated', lockMsg: 'まずは北の『1-2：沈黙の時計塔』のボスを倒そう！' },
       { x: 39, y: 16, toMap: '1-3', reqFlag: 'bossGolemDefeated', lockMsg: 'まずは北の『1-2：沈黙の時計塔』のボスを倒そう！' }
@@ -2347,695 +2347,88 @@ const MAPS = {
       { id: 'chest_w1_3', type: 'chest', x: 36.5, y: 23.5, sprite: 'chest', drops: ['hipotion', 'light_stone'], label: '荒野の遺物箱' }
     ]
   },
-  field_01: {
-    id: 'field_01', name: '静寂の緑野：北西の鉱脈高台', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 0, gridY: 0,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
+  '1-1': {
+    id: '1-1', name: 'エリア1-1：静寂の緑野', isTown: false, isInterior: false,
+    w: 64, h: 48, startX: 31.5, startY: 43.5,
     mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
     skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"right": {"map": "field_02", "x": 1.1, "y": 8.5}, "down": {"map": "field_07", "x": 9.5, "y": 1.1}},
     tiles: [
-      '################',
-      '###........#####',
-      '##..........####',
-      '##....,,.....###',
-      '##....,,,.....##',
-      '##.....,,,.....#',
-      '###....,,,,,....',
-      '###.....,,,,,...',
-      '####.....,,,,...',
-      '####......,,,...',
-      '#####.....,,,.##',
-      '########...#####'
+      'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+      'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+      'TT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,TT',
+      'TT,,,,,,,,,,,,,,,,,,,,,,################,,,,,,,,,,,,,,,,,,,,,,TT',
+      'TT,,,,,,,,,,,,,,,,,,,,,,#FFFFFFFFFFFFFF#,,,,,,,,,,,,,,,,,,,,,,TT',
+      'TT,,,###############,,,,#FF..........FF#,,,,,,,,,,,,,,,,,,,,,,TT',
+      'TT,,,#FFFFFFFFFFFFFF,,,,#FF..........FF#,,,,,,,,,,,,,,,,,,,,,,TT',
+      'TT,,,#F...........FF,,,,#FF..........FF#,,,,,,,,#FFFFFF#,,,,,,TT',
+      'TT,,,#F...........FF,,,,#FF..........FF#,,,,,,,,FFFFFFFF,,,,,,TT',
+      'TT,,,#F...........F.....FFF..........FFF.........FFFFFFF,,,,,,TT',
+      'TT,,,#F...........F.....FFF..........FFF.........FFFFFFF,,,,,,TT',
+      'TT,,,#F...........FF,,,,FFFFFFFFFFFFFFFF,,,,,,,,#FFFFFF#,,,,,,TT',
+      'TT,,,#FFFFFFFFFFFFFF,,,,FFFFFFFFFFFFFFFF,,,,,,,,,,,,,,,,,,,,,,TT',
+      'TT,,,#FFFFFF..FFFFFF,T,T,,,,,,,..,,,,,,,,T,,,,,,,,,,,,,,,,,,,,TT',
+      'TT,,,,,,,,,,..,,,,,,,,T,,,,,,,,..,,,,,,,T,T,,,,,,,..,,,,,,,,,,TT',
+      'TT,,,,,,,,,,..,,,,,,,T,T,,,,,,,..,,,,,,,,T,,,,,,,,..,,,,,,,,,,TT',
+      'TT,,,,,,,,,,..,,,,,,,,T,,,,,,,,..,,,,,,,T,T,,,,,,,..,,,,,,,,,,TT',
+      'TT,,,,,,................................................,,,,,,TT',
+      'TT,,,,,,................................................,,,,,,TT',
+      'TT,,,,,,,,,,..,,,,,,,,,,,,,,,,,..,,,,,,,,,,,,,,,,,..,,,,,,,,,,TT',
+      'TT,,,,,,,,,,..,,,,,,,,~~~~~~~~~DD~~~~~,,,,,,,,,,,,..,,,,,,,,,,TT',
+      'TT~,,,,,,,,,..,,,,~~~~~~~~~~~~~DD~~~~~~~~~,,,,,,,,..,,,,,~~~~~TT',
+      'TT~~~~~~~~~~DD~~~~~~~~~~~~~~~~~DD~~~~~~~~~~~~~~~~~DD~~~~~~~~~~TT',
+      'TT~~~~~~~~~~DD~~~~~~~~,,,,,,,,,DD,,,,,~~~~~~~~~~~~DD~~~~~~~~~~TT',
+      'TT,~~~~~~~~~DD~~~~,,,,,,,,,,,,,..,,,,,,,,,~~~~~~~~DD~~~~~,,,,,TT',
+      'TT,,,,,,,,,,..,,,,,,,,,,,,,,,,,..,,,,,,,,,,,,,,,,,..,,,,,,,,,,TT',
+      'TT,,,,,,,,,,..,,,,,,,,,,,,,,,,,..,,,,,,,,,,,,,,,,,..,,,,,,,,,,TT',
+      'TT,,,T,T,,,,..,,,T,T,T,,,,,,,,,..,,,,,,,,,,T,T,,,,..,,,T,T,T,,TT',
+      'TT,,T,T,T,,,..,,T,T,T,,,,,,,,,,..,,,,,,,,,T,T,T,,,..,,,,T,T,,,TT',
+      'TT,,,T,T,,,,..,,,T,T,T,,,,,,,,,..,,,,,,,,,,T,T,,,,..,,,T,T,T,,TT',
+      'TT,,T,T,T,,,..,,T,T,T,,,,,FFFFF..FFFFF,,,,T,T,T,,,..,,,,T,T,,,TT',
+      'TT,,,,,,,,,,..,,,,,,,,,,,,FF........FF,,,,,,,,,,,,..,,,,,,,,,,TT',
+      'TT,,,,,,,,............................................,,,,,,,,TT',
+      'TT,,,,,,,,............................................,,,,,,,,TT',
+      'TT,,,,,,,,,,..,,,,,,,,,,,,FF........FF,,,,,,,,,,,,..,,,,,,,,,,TT',
+      'TT,,,T,T,,,,..,,,T,T,T,,,,FFFFF..FFFFF,,,T,T,T,,,,..,,,,,T,T,,TT',
+      'TT,,T,T,,,,,..,,,,T,T,T,,,,,,,,..,,,,,,,,,T,T,T,,,..,,,,T,T,,,TT',
+      'TT,,,T,T,,,,..,,,T,T,T,,,,,,,,,..,,,,,,,,T,T,T,,,,..,,,,,T,T,,TT',
+      'TT,,,,,,,,,,..,,,,,,,,,,,,,,,,,..,,,,,,,,,,,,,,,,,..,,,,,,,,,,TT',
+      'TT,,,,,,................................................,,,,,,TT',
+      'TT,,,,,,................................................,,,,,,TT',
+      'TT,,,,,,,,,,,,,,,,,,,,,,,,#..........#,,,,,,,,,,,,,,,,,,,,,,,,TT',
+      'TT,,,,T,T,T,,,,,,,T,T,T,,,#..........#,,,,T,T,T,,,,,,,T,T,T,,,TT',
+      'TT,,,T,T,T,,,,,,,T,T,T,,,,#..........#,,,T,T,T,,,,,,,,,T,T,T,,TT',
+      'TT,,,,T,T,T,,,,,,,T,T,T,,,#..........#,,,,T,T,T,,,,,,,T,T,T,,,TT',
+      'TT,,,,,,,,,,,,,,,,,,,,,,,,#..........#,,,,,,,,,,,,,,,,,,,,,,,,TT',
+      'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTEETTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+      'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT'
     ],
-    warps: [],
-    objects: [{"id": "g_1_1_c", "type": "gather", "x": 12.5, "y": 2.8, "sprite": "crystal", "drops": ["iron_ore", "fire_stone"], "label": "北西の赤熱鉱脈", "embeddedInBg": true}]
-  },
-  field_02: {
-    id: 'field_02', name: '静寂の緑野：赤鉱脈の崖上', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 1, gridY: 0,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"left": {"map": "field_01", "x": 14.8, "y": 8.5}, "down": {"map": "field_08", "x": 6.5, "y": 1.1}},
-    tiles: [
-      '################',
-      '###,,,,,...#####',
-      '##,,,,,,....####',
-      '##,,,,,,....####',
-      '##,,,,,,....####',
-      '##,,,,,,...#####',
-      '....,,,,...#####',
-      '....,,,,,..#####',
-      '....,,,,,,.#####',
-      '....,,,,,,..####',
-      '##...,,,,,..####',
-      '####....########'
+    warps: [
+      { x: 31, y: 46, toMap: 'world_1', toX: 14.5, toY: 18.5, isExit: true },
+      { x: 32, y: 46, toMap: 'world_1', toX: 14.5, toY: 18.5, isExit: true }
     ],
-    warps: [],
-    objects: [{"id": "c_1_1_nw", "type": "chest", "x": 10.5, "y": 3.5, "sprite": "chest", "drops": ["hipotion", "fire_stone"], "label": "高台の隠し宝箱", "embeddedInBg": true}]
-  },
-  field_03: {
-    id: 'field_03', name: '静寂の緑野：紫晶石の祭壇・西', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 2, gridY: 0,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: null,
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"right": {"map": "field_04", "x": 1.1, "y": 6.5}, "down": {"map": "field_09", "x": 13.5, "y": 1.1}},
-    tiles: [
-      '################',
-      '################',
-      '#######.........',
-      '######..........',
-      '#####...........',
-      '#####...........',
-      '#####...........',
-      '#####...........',
-      '######..........',
-      '########........',
-      '##########......',
-      '###########.....'
+    signs: [
+      { x: 31, y: 41, text: '⛺ 開拓ベースキャンプ（安全地帯）' },
+      { x: 31, y: 30, text: '🏛 中央遺跡広場' },
+      { x: 12, y: 19, text: '🌉 西の木橋' },
+      { x: 31, y: 19, text: '🌉 中央の大木橋' },
+      { x: 50, y: 19, text: '🌉 東の木橋' },
+      { x: 12, y: 14, text: '⛏ 北西の鉱脈遺跡' },
+      { x: 51, y: 14, text: '🪦 北東の古代列石' },
+      { x: 31, y: 12, text: '⚠ 紫晶石の祭壇（黒晶の牙狼）' }
     ],
-    warps: [],
-    objects: []
-  },
-  field_04: {
-    id: 'field_04', name: '静寂の緑野：紫晶石の祭壇', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 3, gridY: 0,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: null,
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"left": {"map": "field_03", "x": 14.8, "y": 6.5}, "down": {"map": "field_10", "x": 3.5, "y": 1.1}},
-    tiles: [
-      '################',
-      '################',
-      '.........#######',
-      '..........######',
-      '...........#####',
-      '...........#####',
-      '...........#####',
-      '...........#####',
-      '..........######',
-      '........########',
-      '......##########',
-      '.....###########'
-    ],
-    warps: [],
-    objects: [{"id": "b_1_1", "type": "boss", "x": 4.0, "y": 5.5, "sprite": "boss_wolf", "enemyId": "boss_wolf", "name": "黒晶の牙狼"}]
-  },
-  field_05: {
-    id: 'field_05', name: '静寂の緑野：北東の霧深き森', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 4, gridY: 0,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"right": {"map": "field_06", "x": 1.1, "y": 7.5}, "down": {"map": "field_11", "x": 7.5, "y": 1.1}},
-    tiles: [
-      '################',
-      '####,,,,...#####',
-      '###,,,,,....####',
-      '##,,,,,,.....###',
-      '##,,,,,,,.......',
-      '##,,,,,,,,......',
-      '##,,,,,,,,......',
-      '##,,,,,,,,......',
-      '###,,,,,,,......',
-      '###,,,,,,,......',
-      '###,,,,,,....###',
-      '#####....#######'
-    ],
-    warps: [],
-    objects: []
-  },
-  field_06: {
-    id: 'field_06', name: '静寂の緑野：秘境の古代門', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 5, gridY: 0,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"left": {"map": "field_05", "x": 14.8, "y": 7.5}, "down": {"map": "field_12", "x": 7.5, "y": 1.1}},
-    tiles: [
-      '################',
-      '####,,,,,,,,####',
-      '###,,,,,,,,,,###',
-      '##,,,,,,,,,,,###',
-      '.............###',
-      '.............###',
-      '.............###',
-      '........~~...###',
-      '........~~...###',
-      '.............###',
-      '###........#####',
-      '#####....#######'
-    ],
-    warps: [],
-    objects: [{"id": "c_1_1_ne", "type": "chest", "x": 10.5, "y": 3.5, "sprite": "chest", "drops": ["rec_r1", "light_stone"], "label": "秘境の古代宝箱"}]
-  },
-  field_07: {
-    id: 'field_07', name: '静寂の緑野：滝上の岩段', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 0, gridY: 1,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_01", "x": 9.5, "y": 10.8}, "right": {"map": "field_08", "x": 1.1, "y": 6.5}, "down": {"map": "field_13", "x": 7.5, "y": 1.1}},
-    tiles: [
-      '########...#####',
-      '###,,,,,,...####',
-      '##,,,,,,,,...###',
-      '##,,,,,,,,,.....',
-      '##,,~~,,,,,,....',
-      '##,~~~~,,,,,....',
-      '##,,~~~~,,,,....',
-      '###,,~~~~,,,,...',
-      '###,,,~~~~,,,...',
-      '####,,,~~~~,,.##',
-      '####,,,,~~~~.###',
-      '######,,,~~~####'
-    ],
-    warps: [],
-    objects: []
-  },
-  field_08: {
-    id: 'field_08', name: '静寂の緑野：苔むす円塔遺跡', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 1, gridY: 1,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_02", "x": 6.5, "y": 10.8}, "left": {"map": "field_07", "x": 14.8, "y": 6.5}, "down": {"map": "field_14", "x": 8.5, "y": 1.1}},
-    tiles: [
-      '####....########',
-      '###......#######',
-      '##........######',
-      '...........#####',
-      '............####',
-      '............####',
-      '............####',
-      '............####',
-      '...........#####',
-      '##.........#####',
-      '###.......######',
-      '######....######'
-    ],
-    warps: [],
-    objects: [{"id": "g_1_1_ruin", "type": "gather", "x": 6.5, "y": 8.0, "sprite": "crystal", "drops": ["blue_shard", "light_stone"], "label": "円塔遺跡の蒼晶", "embeddedInBg": true}]
-  },
-  field_09: {
-    id: 'field_09', name: '静寂の緑野：祭壇への石段', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 2, gridY: 1,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_03", "x": 13.5, "y": 10.8}, "right": {"map": "field_10", "x": 1.1, "y": 6.5}, "down": {"map": "field_15", "x": 8.5, "y": 1.1}},
-    tiles: [
-      '###########.....',
-      '########........',
-      '######..........',
-      '#####...........',
-      '####............',
-      '####............',
-      '####............',
-      '###.............',
-      '###.............',
-      '###.............',
-      '##..............',
-      '######.....#####'
-    ],
-    warps: [],
-    objects: []
-  },
-  field_10: {
-    id: 'field_10', name: '静寂の緑野：霧の境界林', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 3, gridY: 1,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_04", "x": 3.5, "y": 10.8}, "left": {"map": "field_09", "x": 14.8, "y": 6.5}, "right": {"map": "field_11", "x": 1.1, "y": 8.5}, "down": {"map": "field_16", "x": 7.5, "y": 1.1}},
-    tiles: [
-      '.....###########',
-      '........########',
-      '..........######',
-      '...........#####',
-      '............####',
-      '.............###',
-      '..............##',
-      '................',
-      '................',
-      '................',
-      '.............###',
-      '#####.....######'
-    ],
-    warps: [],
-    objects: []
-  },
-  field_11: {
-    id: 'field_11', name: '静寂の緑野：古代列石の広場', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 4, gridY: 1,
-    w: 16, h: 12, startX: 2.5, startY: 2.5,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_05", "x": 7.5, "y": 10.8}, "left": {"map": "field_10", "x": 14.8, "y": 8.5}, "right": {"map": "field_12", "x": 1.1, "y": 6.5}, "down": {"map": "field_17", "x": 8.5, "y": 1.1}},
-    tiles: [
-      '#####....#######',
-      '###........#####',
-      '##..........####',
-      '##....~~~.......',
-      '##...~~~~~......',
-      '##...~~~~~......',
-      '##....~~~.......',
-      '................',
-      '................',
-      '................',
-      '###..........###',
-      '######....######'
-    ],
-    warps: [],
-    objects: []
-  },
-  field_12: {
-    id: 'field_12', name: '静寂の緑野：東の霧遺跡', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 5, gridY: 1,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_06", "x": 7.5, "y": 10.8}, "left": {"map": "field_11", "x": 14.8, "y": 6.5}, "down": {"map": "field_18", "x": 7.5, "y": 1.1}},
-    tiles: [
-      '#####....#######',
-      '###..........###',
-      '##...........###',
-      '.............###',
-      '.............###',
-      '.............###',
-      '.............###',
-      '.............###',
-      '.............###',
-      '.............###',
-      '###........#####',
-      '#####....#######'
-    ],
-    warps: [],
-    objects: []
-  },
-  field_13: {
-    id: 'field_13', name: '静寂の緑野：滝壺と西木橋・西', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 0, gridY: 2,
-    w: 16, h: 12, startX: 3.5, startY: 2.5,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_07", "x": 7.5, "y": 10.8}, "right": {"map": "field_14", "x": 1.1, "y": 8.5}, "down": {"map": "field_19", "x": 7.5, "y": 1.1}},
-    tiles: [
-      '######,,,~~~####',
-      '###,,,,,,~~~####',
-      '###,,,,,~~~~####',
-      '###,,,,,~~~~####',
-      '###,,,,~~~~~####',
-      '###,,,,~~~~~####',
-      '###,,,,~~~~~~..#',
-      '###,,,,~~~~~~DD.',
-      '###,,,,.....DDD.',
-      '##...........DD.',
-      '##............##',
-      '#####.....######'
-    ],
-    warps: [],
-    objects: [{"id": "c_1_1_west", "type": "chest", "x": 5.0, "y": 9.8, "sprite": "chest", "drops": ["potion", "iron_ore"], "label": "滝壺ほとりの宝箱", "embeddedInBg": true}]
-  },
-  field_14: {
-    id: 'field_14', name: '静寂の緑野：西木橋と河畔', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 1, gridY: 2,
-    w: 16, h: 12, startX: 2.5, startY: 2.5,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_08", "x": 8.5, "y": 10.8}, "left": {"map": "field_13", "x": 14.8, "y": 8.5}, "right": {"map": "field_15", "x": 1.1, "y": 6.5}, "down": {"map": "field_20", "x": 7.5, "y": 1.1}},
-    tiles: [
-      '######....######',
-      '###........#####',
-      '##..........####',
-      '##............##',
-      '##..............',
-      '##..............',
-      '...~~~~~~~......',
-      '.DD~~~~~~~~~~...',
-      '.DD~~~~~~~~~~~~~',
-      '.DD~~~~~~~~~~~~~',
-      '....,,,,,,......',
-      '#####.....######'
-    ],
-    warps: [],
-    objects: []
-  },
-  field_15: {
-    id: 'field_15', name: '静寂の緑野：中央木橋・西岸', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 2, gridY: 2,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_09", "x": 8.5, "y": 10.8}, "left": {"map": "field_14", "x": 14.8, "y": 6.5}, "right": {"map": "field_16", "x": 1.1, "y": 7.5}, "down": {"map": "field_21", "x": 9.5, "y": 1.1}},
-    tiles: [
-      '######.....#####',
-      '###..........###',
-      '##............##',
-      '##..............',
-      '..............DD',
-      '..............DD',
-      '..............DD',
-      '~~~~~~~~~~~~~~DD',
-      '~~~~~~~~~~~~~~DD',
-      '~~~~~~~~~~~~~~DD',
-      '..............DD',
-      '#####.........##'
-    ],
-    warps: [],
-    objects: []
-  },
-  field_16: {
-    id: 'field_16', name: '静寂の緑野：中央木橋・東岸', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 3, gridY: 2,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_10", "x": 7.5, "y": 10.8}, "left": {"map": "field_15", "x": 14.8, "y": 7.5}, "right": {"map": "field_17", "x": 1.1, "y": 5.5}, "down": {"map": "field_22", "x": 6.5, "y": 1.1}},
-    tiles: [
-      '#####.....######',
-      '###..........###',
-      '##............##',
-      '..............##',
-      'DD..............',
-      'DD..............',
-      'DD..............',
-      'DD~~~~~~~~~~~~~~',
-      'DD~~~~~~~~~~~~~~',
-      'DD~~~~~~~~~~~~~~',
-      'DD..............',
-      '##.........#####'
-    ],
-    warps: [],
-    objects: []
-  },
-  field_17: {
-    id: 'field_17', name: '静寂の緑野：飛び石の渡し', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 4, gridY: 2,
-    w: 16, h: 12, startX: 2.5, startY: 2.5,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_11", "x": 8.5, "y": 10.8}, "left": {"map": "field_16", "x": 14.8, "y": 5.5}, "right": {"map": "field_18", "x": 1.1, "y": 5.5}, "down": {"map": "field_23", "x": 7.5, "y": 1.1}},
-    tiles: [
-      '######....######',
-      '###..........###',
-      '##............##',
-      '................',
-      '................',
-      '................',
-      '~~..~~~~~~~~~~~~',
-      '~~..~~~~~~~~~~~~',
-      '~~..~~~~~~~~~~~~',
-      '~~..~~~~~~~~~~~~',
-      '................',
-      '#####.....######'
-    ],
-    warps: [],
-    objects: []
-  },
-  field_18: {
-    id: 'field_18', name: '静寂の緑野：東木橋のほとり', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 5, gridY: 2,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_12", "x": 7.5, "y": 10.8}, "left": {"map": "field_17", "x": 14.8, "y": 5.5}, "down": {"map": "field_24", "x": 7.5, "y": 1.1}},
-    tiles: [
-      '#####....#######',
-      '###..........###',
-      '##...........###',
-      '.............###',
-      '.............###',
-      '.............###',
-      '~~~~~~DDD~~~~###',
-      '~~~~~~DDD~~~~###',
-      '~~~~~~DDD~~~~###',
-      '~~~~~~DDD~~~~###',
-      '.............###',
-      '#####.....######'
-    ],
-    warps: [],
-    objects: []
-  },
-  field_19: {
-    id: 'field_19', name: '静寂の緑野：西の花畑と倒木', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 0, gridY: 3,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_13", "x": 7.5, "y": 10.8}, "right": {"map": "field_20", "x": 1.1, "y": 6.5}, "down": {"map": "field_25", "x": 7.5, "y": 1.1}},
-    tiles: [
-      '#####.....######',
-      '###..........###',
-      '##............##',
-      '##..............',
-      '##..............',
-      '##..............',
-      '##..............',
-      '##..............',
-      '##..............',
-      '##..............',
-      '###..........###',
-      '#####.....######'
-    ],
-    warps: [],
-    objects: [{"id": "g_1_1_a", "type": "gather", "x": 6.5, "y": 6.8, "sprite": "crystal", "drops": ["blue_shard", "iron_ore"], "label": "西の花畑の蒼晶露頭", "embeddedInBg": true}]
-  },
-  field_20: {
-    id: 'field_20', name: '静寂の緑野：西の森の分岐道', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 1, gridY: 3,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_14", "x": 7.5, "y": 10.8}, "left": {"map": "field_19", "x": 14.8, "y": 6.5}, "right": {"map": "field_21", "x": 1.1, "y": 6.5}, "down": {"map": "field_26", "x": 7.5, "y": 1.1}},
-    tiles: [
-      '#####.....######',
-      '###..........###',
-      '##............##',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '###..........###',
-      '#####.....######'
-    ],
-    warps: [],
-    objects: []
-  },
-  field_21: {
-    id: 'field_21', name: '静寂の緑野：中央遺跡広場・西', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 2, gridY: 3,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_15", "x": 9.5, "y": 10.8}, "left": {"map": "field_20", "x": 14.8, "y": 6.5}, "right": {"map": "field_22", "x": 1.1, "y": 6.5}, "down": {"map": "field_27", "x": 9.5, "y": 1.1}},
-    tiles: [
-      '#####.........##',
-      '###.............',
-      '##..............',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '###.............',
-      '#####.........##'
-    ],
-    warps: [],
-    objects: [{"id": "ev_pico", "type": "pico_event", "x": 12.5, "y": 5.5, "sprite": "pico", "name": "結晶スライム"}, {"id": "g_1_1_e", "type": "gather", "x": 12.8, "y": 2.5, "sprite": "crystal", "drops": ["blue_shard", "light_stone"], "label": "中央広場の蒼晶石", "embeddedInBg": true}]
-  },
-  field_22: {
-    id: 'field_22', name: '静寂の緑野：中央遺跡広場・東', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 3, gridY: 3,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_16", "x": 6.5, "y": 10.8}, "left": {"map": "field_21", "x": 14.8, "y": 6.5}, "right": {"map": "field_23", "x": 1.1, "y": 6.5}, "down": {"map": "field_28", "x": 6.5, "y": 1.1}},
-    tiles: [
-      '##.........#####',
-      '.............###',
-      '..............##',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '.............###',
-      '##.........#####'
-    ],
-    warps: [],
-    objects: []
-  },
-  field_23: {
-    id: 'field_23', name: '静寂の緑野：東の小川と木橋', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 4, gridY: 3,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_17", "x": 7.5, "y": 10.8}, "left": {"map": "field_22", "x": 14.8, "y": 6.5}, "right": {"map": "field_24", "x": 1.1, "y": 6.5}, "down": {"map": "field_29", "x": 7.5, "y": 1.1}},
-    tiles: [
-      '#####.....######',
-      '###..........###',
-      '##.......~~...##',
-      '.........DD.....',
-      '.........DD.....',
-      '.........~~.....',
-      '.........DD.....',
-      '.........DD.....',
-      '.........~~.....',
-      '.........~~.....',
-      '###......~~..###',
-      '#####....~~.####'
-    ],
-    warps: [],
-    objects: []
-  },
-  field_24: {
-    id: 'field_24', name: '静寂の緑野：東の野営地', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 5, gridY: 3,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_18", "x": 7.5, "y": 10.8}, "left": {"map": "field_23", "x": 14.8, "y": 6.5}, "down": {"map": "field_30", "x": 7.5, "y": 1.1}},
-    tiles: [
-      '#####.....######',
-      '###..........###',
-      '##...........###',
-      '.............###',
-      '.............###',
-      '.............###',
-      '.............###',
-      '.............###',
-      '.............###',
-      '.............###',
-      '###........#####',
-      '#####....#######'
-    ],
-    warps: [],
-    objects: [{"id": "c_1_1_b", "type": "chest", "x": 11.5, "y": 8.5, "sprite": "chest", "drops": ["rec_r1", "potion"], "label": "東野営地の補給箱", "embeddedInBg": true}]
-  },
-  field_25: {
-    id: 'field_25', name: '静寂の緑野：南西の倒木林', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 0, gridY: 4,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_19", "x": 7.5, "y": 10.8}, "right": {"map": "field_26", "x": 1.1, "y": 5.5}},
-    tiles: [
-      '#####.....######',
-      '###..........###',
-      '##............##',
-      '##..............',
-      '##..............',
-      '##..............',
-      '##..............',
-      '##..............',
-      '###..........###',
-      '####........####',
-      '################',
-      '################'
-    ],
-    warps: [],
-    objects: []
-  },
-  field_26: {
-    id: 'field_26', name: '静寂の緑野：南西の花野道', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 1, gridY: 4,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_20", "x": 7.5, "y": 10.8}, "left": {"map": "field_25", "x": 14.8, "y": 5.5}, "right": {"map": "field_27", "x": 1.1, "y": 5.5}},
-    tiles: [
-      '#####.....######',
-      '###..........###',
-      '##............##',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '###..........###',
-      '####........####',
-      '################',
-      '################'
-    ],
-    warps: [],
-    objects: [{"id": "c_1_1_f", "type": "chest", "x": 10.0, "y": 3.2, "sprite": "chest", "drops": ["potion", "iron_ore"], "label": "南西花野の忘れ物箱", "embeddedInBg": true}]
-  },
-  field_27: {
-    id: 'field_27', name: '静寂の緑野：開拓キャンプ・西', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 2, gridY: 4,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: null,
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_21", "x": 9.5, "y": 10.8}, "left": {"map": "field_26", "x": 14.8, "y": 5.5}, "right": {"map": "field_28", "x": 1.1, "y": 6.5}},
-    tiles: [
-      '#####.........##',
-      '###.............',
-      '##..............',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '###.............',
-      '#####...........',
-      '#############EEE',
-      '#############EEE'
-    ],
-    warps: [{"x": 13, "y": 10, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 14, "y": 10, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 15, "y": 10, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 13, "y": 11, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 14, "y": 11, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 15, "y": 11, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}],
-    objects: []
-  },
-  field_28: {
-    id: 'field_28', name: '静寂の緑野：開拓ベースキャンプ', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 3, gridY: 4,
-    w: 16, h: 12, startX: 4.5, startY: 6.5,
-    mobs: null,
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_22", "x": 6.5, "y": 10.8}, "left": {"map": "field_27", "x": 14.8, "y": 6.5}, "right": {"map": "field_29", "x": 1.1, "y": 5.5}},
-    tiles: [
-      '##.........#####',
-      '.............###',
-      '..............##',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '.............###',
-      '...........#####',
-      'EEE#############',
-      'EEE#############'
-    ],
-    warps: [{"x": 0, "y": 10, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 1, "y": 10, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 2, "y": 10, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 0, "y": 11, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 1, "y": 11, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 2, "y": 11, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}],
-    objects: [{"id": "npc_camp_guard", "type": "npc", "x": 6.5, "y": 5.0, "sprite": "npc_guts", "name": "開拓隊の連絡員"}]
-  },
-  field_29: {
-    id: 'field_29', name: '静寂の緑野：南東の林道', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 4, gridY: 4,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_23", "x": 7.5, "y": 10.8}, "left": {"map": "field_28", "x": 14.8, "y": 5.5}, "right": {"map": "field_30", "x": 1.1, "y": 5.5}},
-    tiles: [
-      '#####....~~.####',
-      '###..........###',
-      '##............##',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '###..........###',
-      '####........####',
-      '################',
-      '################'
-    ],
-    warps: [],
-    objects: []
-  },
-  field_30: {
-    id: 'field_30', name: '静寂の緑野：南東の丸木橋', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 5, gridY: 4,
-    w: 16, h: 12, startX: 8.0, startY: 6.0,
-    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
-    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
-    neighbors: {"up": {"map": "field_24", "x": 7.5, "y": 10.8}, "left": {"map": "field_29", "x": 14.8, "y": 5.5}},
-    tiles: [
-      '#####....#######',
-      '###..........###',
-      '##...........###',
-      '......DD~~~~~###',
-      '......DD~~~~~###',
-      '......DD~~~~~###',
-      '.............###',
-      '.............###',
-      '###........#####',
-      '#####....#######',
-      '################',
-      '################'
-    ],
-    warps: [],
-    objects: [{"id": "c_1_1_d", "type": "chest", "x": 11.5, "y": 2.5, "sprite": "chest", "drops": ["hipotion", "ether"], "label": "丸木橋先の宝箱", "embeddedInBg": true}]
+    objects: [
+      {"id": "npc_camp_guard", "type": "npc", "x": 29.5, "y": 42.5, "sprite": "npc_guts", "name": "開拓隊の連絡員"},
+      {"id": "ev_pico", "type": "pico_event", "x": 31.5, "y": 32.5, "sprite": "pico", "name": "結晶スライム"},
+      {"id": "g_1_1_a", "type": "gather", "x": 6.5, "y": 32.5, "sprite": "crystal", "drops": ["blue_shard", "iron_ore"], "label": "西の花畑の蒼晶露頭"},
+      {"id": "c_1_1_b", "type": "chest", "x": 57.5, "y": 32.5, "sprite": "chest", "drops": ["rec_r1", "potion"], "label": "東野営地の補給箱"},
+      {"id": "g_1_1_c", "type": "gather", "x": 9.5, "y": 7.5, "sprite": "crystal", "drops": ["iron_ore", "fire_stone"], "label": "北西の赤熱鉱脈"},
+      {"id": "c_1_1_nw", "type": "chest", "x": 16.5, "y": 7.5, "sprite": "chest", "drops": ["hipotion", "fire_stone"], "label": "遺跡高台の隠し宝箱"},
+      {"id": "c_1_1_ne", "type": "chest", "x": 51.5, "y": 8.5, "sprite": "chest", "drops": ["rec_r1", "light_stone"], "label": "北東列石の古代宝箱"},
+      {"id": "c_1_1_d", "type": "chest", "x": 55.5, "y": 43.5, "sprite": "chest", "drops": ["hipotion", "ether"], "label": "南東林の宝箱"},
+      {"id": "g_1_1_e", "type": "gather", "x": 36.5, "y": 31.5, "sprite": "crystal", "drops": ["blue_shard", "light_stone"], "label": "中央広場の蒼晶石"},
+      {"id": "c_1_1_f", "type": "chest", "x": 8.5, "y": 43.5, "sprite": "chest", "drops": ["potion", "iron_ore"], "label": "南西の忘れ物箱"},
+      {"id": "b_1_1", "type": "boss", "x": 31.5, "y": 6.5, "sprite": "boss_wolf", "enemyId": "boss_wolf", "name": "黒晶の牙狼"}
+    ]
   },
   '1-2': {
     id: '1-2', name: 'エリア1-2：沈黙の時計塔', isTown: false, isInterior: false,
@@ -3525,7 +2918,7 @@ function loadGame() {
   document.getElementById('title-screen').style.display = 'none';
   document.getElementById('intro-screen').style.display = 'none';
   document.getElementById('btn-to-title').style.display = 'inline-block';
-  const rawMid = payload.mapId === '1-1' ? 'field_28' : payload.mapId; const loadMap = (rawMid && MAPS[rawMid]) ? rawMid : 'town_06'; const loadX = (loadMap === payload.mapId && payload.px) ? payload.px : MAPS[loadMap].startX; const loadY = (loadMap === payload.mapId && payload.py) ? payload.py : MAPS[loadMap].startY; enterMap(loadMap, loadX, loadY);
+  const rawMid = (payload.mapId && payload.mapId.startsWith('field_')) ? '1-1' : payload.mapId; const loadMap = (rawMid && MAPS[rawMid]) ? rawMid : 'town_06'; const loadX = (loadMap === payload.mapId && payload.px) ? payload.px : MAPS[loadMap].startX; const loadY = (loadMap === payload.mapId && payload.py) ? payload.py : MAPS[loadMap].startY; enterMap(loadMap, loadX, loadY);
   showToast('セーブデータをロードしました！');
 }
 
@@ -3777,7 +3170,7 @@ function handleObjectInteraction(obj) {
   if (obj.id === 'npc_camp_guard') {
     startDialogue([
       { speaker: '開拓隊の連絡員', pixel: 'npc_guts', text: 'ここがエリア1-1『静寂の緑野』のベースキャンプだ！ 北の中央遺跡広場や、大河の3つの橋を越えた先に『黒晶の牙狼』が潜んでいるぞ。' },
-      { speaker: '開拓隊の連絡員', pixel: 'npc_guts', text: 'キャンプ内は魔物が出ないから安心しな。道に迷ったら右上の『📍 緑野の地図』で確認するといいぜ！' }
+      { speaker: '開拓隊の連絡員', pixel: 'npc_guts', text: '道沿いは魔物が出にくいから安心しな。西の遺跡や東の列石にも宝箱があるから、じっくり探索していくといいぜ！' }
     ]);
     return;
   }
@@ -3866,7 +3259,7 @@ function handleObjectInteraction(obj) {
   }
 }
 
-// ==================== CHUNK-CACHED 60FPS MAP RENDERER (v6.0) ====================
+// ==================== CHUNK-CACHED 60FPS MAP RENDERER (v6.1) ====================
 const CHUNK_TILES = 16; // 16x16 tiles per chunk (~704x704px) -> always stays well under iOS Safari GPU texture limits!
 let CHUNK_CACHE = { mapId: null, ts: 0, tilesetLoaded: false, chunks: {} };
 let CANVAS_METRICS = { mapW: 0, mapH: 0, btlW: 0, btlH: 0, dpr: 1, dirty: true };
@@ -4209,7 +3602,7 @@ function getOrBuildChunk(map, TS, cx, cy) {
     }
   }
 
-  // 3.4. Real Pipoya TILESET Interior Furniture, Rugs, Sunbeams & Wall Decor (v6.0)
+  // 3.4. Real Pipoya TILESET Interior Furniture, Rugs, Sunbeams & Wall Decor (v6.1)
   if (map.interiorProps) {
     // Pass 1: Floor Rugs (using real TILESET carpet tiles when loaded) & Window Sunbeams
     for (const pr of map.interiorProps) {
@@ -4743,7 +4136,7 @@ function openDockMenuModal() {
     <div style="font-size:12px; color:#38bdf8; margin-bottom:10px;">整備士ガッツ：「おっ、地上への降下か？ それとも補給やピコのおやつか？」</div>
     <div class="list-card" style="border-color:#6ee7b7; background:rgba(6,78,59,0.35);"><div><strong style="color:#6ee7b7;">🌍 地上ワールドマップへ降下する（おすすめ）</strong><br><small style="color:#cbd5e1;">広大な地上世界を歩いて探索し、エリア1-1〜1-3へ直接向かいます！</small></div><button class="btn-sm" style="background:#059669; border-color:#6ee7b7;" onclick="closeModal(); enterMap('world_1', 9.5, 26.5, true);">ワールドへ降下</button></div>
     <div style="font-size:11px; color:#94a3b8; margin:6px 0 4px;">▼ 各エリアへ直接ファストトラベル</div>
-    <div class="list-card"><div><strong>エリア1-1：静寂の緑野</strong> <span class="badge">推奨 Lv.5〜10</span><br><small style="color:#94a3b8;">最初の地上フィールド。結晶スライム『ピコ』との出会いと中ボス『黒晶の牙狼』</small></div><button class="btn-sm" style="background:#b45309;" onclick="closeModal(); enterMap('field_28', undefined, undefined, true);">直接降下</button></div>
+    <div class="list-card"><div><strong>エリア1-1：静寂の緑野</strong> <span class="badge">推奨 Lv.5〜10</span><br><small style="color:#94a3b8;">最初の地上フィールド。結晶スライム『ピコ』との出会いと中ボス『黒晶の牙狼』</small></div><button class="btn-sm" style="background:#b45309;" onclick="closeModal(); enterMap('1-1', undefined, undefined, true);">直接降下</button></div>
     <div class="list-card"><div><strong>エリア1-2：沈黙の時計塔</strong> <span class="badge">推奨 Lv.11〜15</span><br><small style="color:#94a3b8;">500年前の古代遺跡。中ボス『旧文明の守護機兵』が眠る</small></div><button class="btn-sm" style="background:#b45309;" ${f.bossWolfDefeated?'':'disabled'} onclick="closeModal(); enterMap('1-2', undefined, undefined, true);">${f.bossWolfDefeated?'降下する':'1-1ボス撃破で解放'}</button></div>
     <div class="list-card"><div><strong>エリア1-3：大聖堂跡・霧の祭壇</strong> <span class="badge">推奨 Lv.16〜20</span><br><small style="color:#94a3b8;">第1章クライマックス。ボス『瘴翼のグリフォン』との決戦</small></div><button class="btn-sm" style="background:#b45309;" ${f.bossGolemDefeated?'':'disabled'} onclick="closeModal(); enterMap('1-3', undefined, undefined, true);">${f.bossGolemDefeated?'降下する':'1-2ボス撃破で解放'}</button></div>
     <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="openShopModal()">🧪 雑貨屋・防具購入 ＆ ピコ魔石給餌へ</button></div>
@@ -5302,7 +4695,7 @@ function drawBattleCanvas() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  const area = MAPS[battleState.areaId] || MAPS['field_28'];
+  const area = MAPS[battleState.areaId] || MAPS['1-1'];
   const bgAreaKey = area.fieldGroup || area.id;
 
   ctx.save();
