@@ -557,7 +557,7 @@
 <div id="game-wrapper">
   <!-- Top Bar -->
   <div id="top-bar">
-    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v5.8</small></div>
+    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v5.9</small></div>
     <div class="top-stats">
       <span class="badge" id="hdr-loc">タイトル</span>
       <span class="badge" id="hdr-gold">500 G</span>
@@ -587,7 +587,7 @@
         <button class="btn-primary" onclick="startNewGame()">はじめから（オープニングへ）</button>
         <button class="btn-primary" id="btn-continue" style="background:#1e293b; border-color:#64748b;" onclick="loadGame()">つづきから</button>
       </div>
-      <div class="credit-text">v5.8 / MapChip: Pipoya</div>
+      <div class="credit-text">v5.9 / MapChip: Pipoya</div>
     </div>
 
     <!-- Opening Cutscene / Video Screen -->
@@ -820,8 +820,10 @@ const TOWN_BG_IDS = [
   'town_05', 'town_06', 'town_07', 'town_08',
   'town_09', 'town_10', 'town_11', 'town_12'
 ];
+const TOWN_BG_FILE_MAP = { town_03: 'town_04', town_04: 'town_03' };
 const TOWN_BGS = {};
 TOWN_BG_IDS.forEach(id => {
+  const fileId = TOWN_BG_FILE_MAP[id] || id;
   const exts = ['jpg', 'png', 'jpeg'];
   let idx = 0;
   const entry = { _loaded: false, img: null };
@@ -830,7 +832,7 @@ TOWN_BG_IDS.forEach(id => {
     if (idx >= exts.length) return;
     const im = new Image();
     im.crossOrigin = 'anonymous';
-    im.src = `images/${id}.${exts[idx]}`;
+    im.src = `images/${fileId}.${exts[idx]}`;
     im.onload = () => {
       entry.img = im;
       entry._loaded = true;
@@ -3112,7 +3114,7 @@ function handleObjectInteraction(obj) {
   }
 }
 
-// ==================== CHUNK-CACHED 60FPS MAP RENDERER (v5.8) ====================
+// ==================== CHUNK-CACHED 60FPS MAP RENDERER (v5.9) ====================
 const CHUNK_TILES = 16; // 16x16 tiles per chunk (~704x704px) -> always stays well under iOS Safari GPU texture limits!
 let CHUNK_CACHE = { mapId: null, ts: 0, tilesetLoaded: false, chunks: {} };
 let CANVAS_METRICS = { mapW: 0, mapH: 0, btlW: 0, btlH: 0, dpr: 1, dirty: true };
@@ -3455,7 +3457,7 @@ function getOrBuildChunk(map, TS, cx, cy) {
     }
   }
 
-  // 3.4. Real Pipoya TILESET Interior Furniture, Rugs, Sunbeams & Wall Decor (v5.8)
+  // 3.4. Real Pipoya TILESET Interior Furniture, Rugs, Sunbeams & Wall Decor (v5.9)
   if (map.interiorProps) {
     // Pass 1: Floor Rugs (using real TILESET carpet tiles when loaded) & Window Sunbeams
     for (const pr of map.interiorProps) {
