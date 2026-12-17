@@ -518,6 +518,44 @@
   .tag-a { background: #1d4ed8; color: #dbeafe; }
   .tag-b { background: #334155; color: #e2e8f0; }
   .tag-c { background: #7f1d1d; color: #fee2e2; }
+  #confirm-overlay {
+    display: none;
+    position: absolute; inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    z-index: 65;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+  }
+  .confirm-box {
+    width: 100%;
+    max-width: 420px;
+    background: var(--panel-bg);
+    border: 2px solid var(--border-gold);
+    border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.85);
+    overflow: hidden;
+  }
+  .confirm-header {
+    padding: 10px 16px;
+    background: #0f172a;
+    border-bottom: 1px solid var(--border-light);
+    font-weight: bold;
+    color: #fde68a;
+    font-size: 14px;
+  }
+  .confirm-body {
+    padding: 16px;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: #f1f5f9;
+  }
+  .confirm-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 0 16px 16px;
+  }
   .toast {
     position: absolute; top: 54px; left: 50%; transform: translateX(-50%);
     background: #1e293b; border: 2px solid var(--border-gold); color: #fde68a;
@@ -557,7 +595,7 @@
 <div id="game-wrapper">
   <!-- Top Bar -->
   <div id="top-bar">
-    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v5.9</small></div>
+    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v6.0</small></div>
     <div class="top-stats">
       <span class="badge" id="hdr-loc">タイトル</span>
       <span class="badge" id="hdr-gold">500 G</span>
@@ -587,7 +625,7 @@
         <button class="btn-primary" onclick="startNewGame()">はじめから（オープニングへ）</button>
         <button class="btn-primary" id="btn-continue" style="background:#1e293b; border-color:#64748b;" onclick="loadGame()">つづきから</button>
       </div>
-      <div class="credit-text">v5.9 / MapChip: Pipoya</div>
+      <div class="credit-text">v6.0 / MapChip: Pipoya</div>
     </div>
 
     <!-- Opening Cutscene / Video Screen -->
@@ -620,9 +658,10 @@
         <div class="hud-box" id="town-warp-box" style="display:none;">
           <button class="btn-sm" style="background:#0f766e; border-color:#5eead4;" onclick="openTownWarpModal()">📍 街の地図</button>
         </div>
-        <div class="hud-box" id="field-return-box" style="display:none; display:flex; gap:6px;">
-          <button class="btn-sm" id="btn-to-world" style="background:#047857; border-color:#6ee7b7;" onclick="returnToWorldMap()">🌍 ワールドマップ</button>
-          <button class="btn-sm" style="background:#334155; border-color:#94a3b8;" onclick="warpToTown()">⚓ ルミナへ帰還</button>
+        <div class="hud-box" id="field-return-box" style="display:none; gap:6px;">
+          <button class="btn-sm" id="btn-field-map" style="background:#0f766e; border-color:#5eead4; display:none;" onclick="openFieldMapModal()">📍 緑野の地図</button>
+          <button class="btn-sm" id="btn-to-world" style="background:#047857; border-color:#6ee7b7;" onclick="confirmReturnToWorldMap()">🌍 ワールド</button>
+          <button class="btn-sm" style="background:#334155; border-color:#94a3b8;" onclick="confirmWarpToTown()">⚓ ルミナへ</button>
         </div>
       </div>
       <div id="joystick-hint">🕹 画面をドラッグで360度移動 ／ 短くタップで話す・調べる</div>
@@ -671,6 +710,18 @@
         <button class="btn-sm" style="background:#475569; border-color:#94a3b8;" onclick="closeModal()">✕ 閉じる</button>
       </div>
       <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Yes/No Confirm Overlay (stacks above modals) -->
+  <div id="confirm-overlay" onclick="if(event.target===this) closeConfirm(false)">
+    <div class="confirm-box">
+      <div class="confirm-header" id="confirm-title">確認</div>
+      <div class="confirm-body" id="confirm-msg">実行しますか？</div>
+      <div class="confirm-actions">
+        <button class="btn-primary" style="margin:0; padding:10px;" onclick="closeConfirm(true)">はい</button>
+        <button class="btn-primary" style="margin:0; padding:10px; background:#334155; border-color:#64748b;" onclick="closeConfirm(false)">いいえ</button>
+      </div>
     </div>
   </div>
 </div>
@@ -844,6 +895,40 @@ TOWN_BG_IDS.forEach(id => {
   }
   tryLoad();
 });
+
+// Lazy-Loaded 1-Sheet Field 1-1 Background Images (6x5 = 30 areas, loads current + 4 neighbors only!)
+const FIELD_BGS = {};
+function ensureFieldBgLoaded(id) {
+  if (!id || !id.startsWith('field_')) return;
+  if (FIELD_BGS[id]) return;
+  const entry = { _loaded: false, img: null };
+  FIELD_BGS[id] = entry;
+  const exts = ['jpg', 'png', 'jpeg'];
+  let idx = 0;
+  function tryLoad() {
+    if (idx >= exts.length) return;
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.src = `images/${id}.${exts[idx]}`;
+    im.onload = () => {
+      entry.img = im;
+      entry._loaded = true;
+      if (typeof CHUNK_CACHE !== 'undefined' && CHUNK_CACHE.mapId === id) {
+        CHUNK_CACHE.chunks = {};
+      }
+    };
+    im.onerror = () => { idx++; tryLoad(); };
+  }
+  tryLoad();
+}
+function preloadFieldNeighbors(mapId) {
+  const m = MAPS[mapId];
+  if (!m || !m.isFieldDistrict) return;
+  ensureFieldBgLoaded(mapId);
+  if (m.neighbors) {
+    Object.values(m.neighbors).forEach(nb => ensureFieldBgLoaded(nb.map));
+  }
+}
 
 function drawWorldTile(ctx, col, row, dx, dy, dw, dh, sw = 1, sh = 1) {
   if (!WORLD_TILESET._loaded) return false;
@@ -1474,27 +1559,27 @@ const ENEMIES = {
     drops: ['potion', 'blue_shard', 'fire_stone']
   },
   automata: {
-    name: 'オートマタ・ガード', lv: 10, hp: 290, atk: 58, def: 36, spd: 18, weak: ['雷'], exp: 115, gold: 170, color: '#64748b', size: 146,
+    name: 'オートマタ・ガード', lv: 7, hp: 220, atk: 45, def: 28, spd: 15, weak: ['雷'], exp: 85, gold: 150, color: '#64748b', size: 146,
     moves: [{ name: '警備レーザー', mult: 1.2, attr: '雷' }, { name: '回転ブレード', mult: 1.35 }],
     drops: ['old_gear', 'thunder_stone']
   },
   ghost: {
-    name: 'ミアズマ・ゴースト', lv: 11, hp: 255, atk: 62, def: 24, spd: 25, weak: ['光', '火'], exp: 125, gold: 185, color: '#9333ea', size: 140,
+    name: 'ミアズマ・ゴースト', lv: 7, hp: 195, atk: 48, def: 19, spd: 21, weak: ['光', '火'], exp: 90, gold: 165, color: '#9333ea', size: 140,
     moves: [{ name: '瘴気の波動', mult: 1.05, all: true }, { name: 'ライフドレイン', mult: 1.25 }],
     drops: ['light_stone', 'ether']
   },
   spider: {
-    name: 'クロックワーク・スパイダー', lv: 12, hp: 315, atk: 64, def: 32, spd: 26, weak: ['雷', '火'], exp: 135, gold: 205, color: '#b45309', size: 144,
+    name: 'クロックワーク・スパイダー', lv: 8, hp: 240, atk: 50, def: 25, spd: 22, weak: ['雷', '火'], exp: 98, gold: 185, color: '#b45309', size: 144,
     moves: [{ name: '鋼鉄の連爪', mult: 1.3 }, { name: '歯車スパーク', mult: 1.05, all: true, attr: '雷' }],
     drops: ['old_gear', 'thunder_stone', 'hipotion']
   },
   gargoyle: {
-    name: '黒晶のガーゴイル', lv: 15, hp: 460, atk: 84, def: 46, spd: 28, weak: ['光', '雷'], exp: 210, gold: 280, color: '#475569', size: 152,
+    name: '黒晶のガーゴイル', lv: 9, hp: 320, atk: 62, def: 34, spd: 23, weak: ['光', '雷'], exp: 145, gold: 240, color: '#475569', size: 152,
     moves: [{ name: '急降下撃', mult: 1.4 }, { name: '黒晶弾', mult: 1.2, attr: '闇' }],
     drops: ['light_stone', 'old_gear']
   },
   knight: {
-    name: '黒晶の騎士', lv: 16, hp: 540, atk: 94, def: 52, spd: 24, weak: ['光', '雷'], exp: 245, gold: 330, color: '#581c87', size: 158,
+    name: '黒晶の騎士', lv: 10, hp: 370, atk: 68, def: 38, spd: 20, weak: ['光', '雷'], exp: 165, gold: 290, color: '#581c87', size: 158,
     moves: [{ name: '黒晶の剛剣', mult: 1.4 }, { name: '瘴気なぎ払い', mult: 1.1, all: true }],
     drops: ['light_stone', 'ark_core', 'hipotion']
   },
@@ -1514,37 +1599,37 @@ const ENEMIES = {
     drops: ['blue_shard', 'potion']
   },
   c_beetle: {
-    name: '晶殻カブト', lv: 8, hp: 210, atk: 44, def: 32, spd: 11, weak: ['雷', '火'], exp: 84, gold: 125, color: '#4f46e5', size: 138, sheetRow: 3,
+    name: '晶殻カブト', lv: 5, hp: 155, atk: 33, def: 22, spd: 10, weak: ['雷', '火'], exp: 56, gold: 95, color: '#4f46e5', size: 138, sheetRow: 3,
     moves: [{ name: 'クリスタルホーン', mult: 1.25 }, { name: '甲羅タックル', mult: 1.15 }],
     drops: ['iron_ore', 'blue_shard', 'old_gear']
   },
   c_skeleton: {
-    name: '晶骨スケルトン', lv: 11, hp: 270, atk: 60, def: 26, spd: 20, weak: ['光', '火'], exp: 120, gold: 175, color: '#94a3b8', size: 138, sheetRow: 4,
+    name: '晶骨スケルトン', lv: 8, hp: 225, atk: 49, def: 22, spd: 18, weak: ['光', '火'], exp: 94, gold: 160, color: '#94a3b8', size: 138, sheetRow: 4,
     moves: [{ name: '晶剣スラッシュ', mult: 1.28 }, { name: '骨斬り', mult: 1.15 }],
     drops: ['old_gear', 'light_stone', 'hipotion']
   },
   c_sprout: {
-    name: '魔喰いツボミ', lv: 6, hp: 145, atk: 34, def: 15, spd: 15, weak: ['火'], exp: 56, gold: 85, color: '#16a34a', size: 134, sheetRow: 5,
+    name: '魔喰いツボミ', lv: 4, hp: 120, atk: 29, def: 13, spd: 14, weak: ['火'], exp: 44, gold: 75, color: '#16a34a', size: 134, sheetRow: 5,
     moves: [{ name: 'マナバイト', mult: 1.25 }, { name: '晶種飛ばし', mult: 0.92, all: true }],
     drops: ['ether', 'fire_stone', 'blue_shard']
   },
   c_bat: {
-    name: '晶翼コウモリ', lv: 10, hp: 225, atk: 54, def: 20, spd: 28, weak: ['光', '雷'], exp: 108, gold: 155, color: '#6366f1', size: 134, sheetRow: 6,
+    name: '晶翼コウモリ', lv: 7, hp: 185, atk: 44, def: 17, spd: 23, weak: ['光', '雷'], exp: 82, gold: 140, color: '#6366f1', size: 134, sheetRow: 6,
     moves: [{ name: 'ソニックウェーブ', mult: 0.92, all: true }, { name: '晶翼ダイブ', mult: 1.25 }],
     drops: ['light_stone', 'ether']
   },
   c_rat: {
-    name: '盗掘ネズミ', lv: 7, hp: 165, atk: 38, def: 18, spd: 24, weak: ['火', '雷'], exp: 68, gold: 145, color: '#a16207', size: 132, sheetRow: 7,
+    name: '盗掘ネズミ', lv: 5, hp: 135, atk: 31, def: 14, spd: 20, weak: ['火', '雷'], exp: 52, gold: 120, color: '#a16207', size: 132, sheetRow: 7,
     moves: [{ name: '晶石スリング', mult: 1.2 }, { name: 'すばやい引っかき', mult: 1.1 }],
     drops: ['iron_ore', 'old_gear', 'potion']
   },
   c_wisp: {
-    name: 'ぷかぷか晶霊', lv: 13, hp: 310, atk: 70, def: 28, spd: 26, weak: ['光'], exp: 155, gold: 220, color: '#38bdf8', size: 136, sheetRow: 8,
+    name: 'ぷかぷか晶霊', lv: 9, hp: 260, atk: 58, def: 24, spd: 22, weak: ['光'], exp: 130, gold: 200, color: '#38bdf8', size: 136, sheetRow: 8,
     moves: [{ name: 'アークフレア', mult: 1.05, all: true, attr: '雷' }, { name: '結晶弾', mult: 1.3 }],
     drops: ['light_stone', 'thunder_stone', 'ether']
   },
   c_boar: {
-    name: '突撃晶猪', lv: 6, hp: 160, atk: 37, def: 17, spd: 18, weak: ['火', '水'], exp: 60, gold: 92, color: '#92400e', size: 136, sheetRow: 9,
+    name: '突撃晶猪', lv: 5, hp: 140, atk: 32, def: 15, spd: 16, weak: ['火', '水'], exp: 50, gold: 82, color: '#92400e', size: 136, sheetRow: 9,
     moves: [{ name: 'クリスタルチャージ', mult: 1.32 }, { name: '牙突き上げ', mult: 1.15 }],
     drops: ['wolf_pelt', 'blue_shard', 'iron_ore']
   },
@@ -2239,12 +2324,12 @@ const MAPS = {
     ],
     landmarks: [
       { id: 'lm_camp',  x: 9,  y: 27, w: 1, h: 1, col: 0, row: 10, label: '⛺ 飛空艇キャンプ', toMap: 'town_11', toX: 7.8, toY: 4.8 },
-      { id: 'lm_1_1',   x: 14, y: 17, w: 1, h: 1, col: 2, row: 2,  label: '🌲 1-1：静寂の緑野', toMap: '1-1' },
+      { id: 'lm_1_1',   x: 14, y: 17, w: 1, h: 1, col: 2, row: 2,  label: '🌲 1-1：静寂の緑野', toMap: 'field_28' },
       { id: 'lm_1_2',   x: 26, y: 10, w: 1, h: 2, col: 5, row: 9,  label: '🗼 1-2：沈黙の時計塔', toMap: '1-2', reqFlag: 'bossWolfDefeated', lockMsg: 'まずは西の『1-1：静寂の緑野』のボスを倒そう！' },
       { id: 'lm_1_3',   x: 38, y: 15, w: 2, h: 2, col: 3, row: 9,  label: '🏰 1-3：大聖堂跡', toMap: '1-3', reqFlag: 'bossGolemDefeated', lockMsg: 'まずは北の『1-2：沈黙の時計塔』のボスを倒そう！' }
     ],
     warps: [
-      { x: 14, y: 17, toMap: '1-1' },
+      { x: 14, y: 17, toMap: 'field_28' },
       { x: 26, y: 11, toMap: '1-2', reqFlag: 'bossWolfDefeated', lockMsg: 'まずは西の『1-1：静寂の緑野』のボスを倒そう！' },
       { x: 38, y: 16, toMap: '1-3', reqFlag: 'bossGolemDefeated', lockMsg: 'まずは北の『1-2：沈黙の時計塔』のボスを倒そう！' },
       { x: 39, y: 16, toMap: '1-3', reqFlag: 'bossGolemDefeated', lockMsg: 'まずは北の『1-2：沈黙の時計塔』のボスを倒そう！' }
@@ -2262,68 +2347,695 @@ const MAPS = {
       { id: 'chest_w1_3', type: 'chest', x: 36.5, y: 23.5, sprite: 'chest', drops: ['hipotion', 'light_stone'], label: '荒野の遺物箱' }
     ]
   },
-  '1-1': {
-    id: '1-1', name: 'エリア1-1：静寂の緑野', isTown: false, isInterior: false,
-    w: 56, h: 36, startX: 27.5, startY: 32.5,
+  field_01: {
+    id: 'field_01', name: '静寂の緑野：北西の鉱脈高台', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 0, gridY: 0,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
     mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
     skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"right": {"map": "field_02", "x": 1.1, "y": 8.5}, "down": {"map": "field_07", "x": 9.5, "y": 1.1}},
     tiles: [
-      'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
-      'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
-      'TT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,TT',
-      'TT,,,,,,,,,,,,,,,,,,,FFFFFFFFFFFFFF,,,,,,,,,,,,,,,,,,,TT',
-      'TT,,T,TTTTT,TTT,,,,,,FFFFFFFFFFFFFF,,,,,T,TTTTT,TTTT,,TT',
-      'TT,,,TT,TT,TT,T,,,,,,FFF........FFF,,,,,,TT,TT,TT,TT,,TT',
-      'TT,,TTTTT,TTTTT,,,,,,FFF........FFF,,,,,TTTTT,TTTTT,,,TT',
-      'TT,,T,TT,TT,TT,.......FF........FF........TT,TT,TT,T,,TT',
-      'TT,,TTT,TTTTT,T.......FF........FF........T,TTTTT,TT,,TT',
-      'TT,,TT,TT,TT,TT..,,,,FFFFFF..FFFFFF,,,,,..,TT,TT,TT,,,TT',
-      'TT,,T,TTTTT,TTT..,,,,,,,,,,..,,,,,,,,,,,..TTTTT,TTTT,,TT',
-      'TT,,,,,,,,,,,,,..,,,,,,,,,,..,,,,,,,,,,,..,,,,,,,,,,,,TT',
-      'TT~~~~~~~~~~~~~DD~,,,,,,,,,DD,,,,,,,~~~~DD~~~~~~~~~~~~TT',
-      'TT~~~~~~~~~~~~~DD~~~~~~~~~~DD~~~~~~~~~~~DD~~~~~~~~~~~~TT',
-      'TT,,,,,,,,,,,,,..T~~~~~~~~~..~~~~~~~T,TT..,,,,,,,,,,,,TT',
-      'TT,,,,,,,,,,,,,..T,TT,,,,,,..,,,,,TT,TT,..,,,,,,,,,,,,TT',
-      'TT,,T,TTTTT,T,,..,TTTT,,,,,..,,,,,T,TTTT..TTTTT,TTTT,,TT',
-      'TT,,,TT,TT,TT,,..TT,TT,,,,,..,,,,,,TT,TT..T,TT,TT,TT,,TT',
-      'TT,,TTTTT,TTT,,..TTTT,,,,,,..,,,,,TTTTT,..TTT,TTTTT,,,TT',
-      'TT,,T,TT,TT,T,,..,TT,T,,,,,..,,,,,T,TT,T..TT,TT,TT,T,,TT',
-      'TT,,TTT,TTTTT,,..,,,,,,,,,,,,,,,,,,,,,,,..T,TTTTT,TT,,TT',
-      'TT,,TT,TT,TT,,,..,,,,,,,,,....,,,,,,,,,,..,TT,TT,TT,,,TT',
-      'TT,,T,TTTTT,T,............................TTTTT,TTTT,,TT',
-      'TT,,,TT,TT,TT,............................T,TT,TT,TT,,TT',
-      'TT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,TTT,TTTTT,,,TT',
-      'TT,,,,,,.........,TT,TT,T,,..,,,,TT,TT,,.........,,,,,TT',
-      'TT,,,,,,.........,T,TTTTT,,..,,,TTTTT,T,.........,,,,,TT',
-      'TT,,,,,,,,,,,,,,,,,TT,TT,,,..,,,T,TT,TT,,,,,,,,,,,,,,,TT',
-      'TT,,T,TTTTT,T,,,,,TTTTT,T,,..,,,TTT,TTT,,,,TTTT,TTTT,,TT',
-      'TT,,,TT,TT,TT,,,,,T,TT,TT,,..,,,TT,TT,T,,,,,TT,TT,TT,,TT',
-      'TT,,TTTTT,TTT,,,,,TTT,TTT,,..,,,T,TTTTT,,,,TT,TTTTT,,,TT',
-      'TT,,T,TT,TT,T,,,,,,,,,,,,,,..,,,,,,,,,,,,,,T,TT,TT,T,,TT',
-      'TT,,TTT,TTTTT,,,,,,,,,,,,,,..,,,,,,,,,,,,,,,TTTTT,TT,,TT',
-      'TT,,TT,TT,TT,,,,,,,,,,,,,,,..,,,,,,,,,,,,,,TT,TT,TT,,,TT',
-      'TTTTTTTTTTTTTTTTTTTTTTTTTTTEETTTTTTTTTTTTTTTTTTTTTTTTTTT',
-      'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT'
+      '################',
+      '###........#####',
+      '##..........####',
+      '##....,,.....###',
+      '##....,,,.....##',
+      '##.....,,,.....#',
+      '###....,,,,,....',
+      '###.....,,,,,...',
+      '####.....,,,,...',
+      '####......,,,...',
+      '#####.....,,,.##',
+      '########...#####'
     ],
-    warps: [
-      { x: 27, y: 34, toMap: 'world_1', toX: 14.5, toY: 18.5, isExit: true },
-      { x: 28, y: 34, toMap: 'world_1', toX: 14.5, toY: 18.5, isExit: true }
+    warps: [],
+    objects: [{"id": "g_1_1_c", "type": "gather", "x": 12.5, "y": 2.8, "sprite": "crystal", "drops": ["iron_ore", "fire_stone"], "label": "北西の赤熱鉱脈", "embeddedInBg": true}]
+  },
+  field_02: {
+    id: 'field_02', name: '静寂の緑野：赤鉱脈の崖上', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 1, gridY: 0,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"left": {"map": "field_01", "x": 14.8, "y": 8.5}, "down": {"map": "field_08", "x": 6.5, "y": 1.1}},
+    tiles: [
+      '################',
+      '###,,,,,...#####',
+      '##,,,,,,....####',
+      '##,,,,,,....####',
+      '##,,,,,,....####',
+      '##,,,,,,...#####',
+      '....,,,,...#####',
+      '....,,,,,..#####',
+      '....,,,,,,.#####',
+      '....,,,,,,..####',
+      '##...,,,,,..####',
+      '####....########'
     ],
-    signs: [
-      { x: 27, y: 31, text: '🌲 静寂の緑野（南入口）' },
-      { x: 27, y: 14, text: '🌉 緑野の川・中央橋' },
-      { x: 27, y: 9,  text: '⚠ 黒晶の牙狼の縄張り' }
+    warps: [],
+    objects: [{"id": "c_1_1_nw", "type": "chest", "x": 10.5, "y": 3.5, "sprite": "chest", "drops": ["hipotion", "fire_stone"], "label": "高台の隠し宝箱", "embeddedInBg": true}]
+  },
+  field_03: {
+    id: 'field_03', name: '静寂の緑野：紫晶石の祭壇・西', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 2, gridY: 0,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: null,
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"right": {"map": "field_04", "x": 1.1, "y": 6.5}, "down": {"map": "field_09", "x": 13.5, "y": 1.1}},
+    tiles: [
+      '################',
+      '################',
+      '#######.........',
+      '######..........',
+      '#####...........',
+      '#####...........',
+      '#####...........',
+      '#####...........',
+      '######..........',
+      '########........',
+      '##########......',
+      '###########.....'
     ],
-    objects: [
-      {"id": "ev_pico", "type": "pico_event", "x": 27.5, "y": 22.0, "sprite": "pico", "name": "結晶スライム"},
-      {"id": "g_1_1_a", "type": "gather", "x": 10.5, "y": 25.5, "sprite": "crystal", "drops": ["blue_shard", "iron_ore"], "label": "西の森の蒼晶露頭"},
-      {"id": "c_1_1_b", "type": "chest", "x": 47.5, "y": 25.5, "sprite": "chest", "drops": ["rec_r1", "potion"], "label": "古びた補給箱"},
-      {"id": "g_1_1_c", "type": "gather", "x": 16.5, "y": 6.5, "sprite": "crystal", "drops": ["iron_ore", "fire_stone"], "label": "北西の赤熱鉱脈"},
-      {"id": "c_1_1_d", "type": "chest", "x": 39.5, "y": 6.5, "sprite": "chest", "drops": ["hipotion", "ether"], "label": "川向こうの宝箱"},
-      {"id": "g_1_1_e", "type": "gather", "x": 36.5, "y": 21.5, "sprite": "crystal", "drops": ["blue_shard", "light_stone"], "label": "光る結晶石"},
-      {"id": "c_1_1_f", "type": "chest", "x": 15.5, "y": 31.5, "sprite": "chest", "drops": ["potion", "iron_ore"], "label": "南西の忘れ物箱"},
-      {"id": "b_1_1", "type": "boss", "x": 27.5, "y": 5.5, "sprite": "boss_wolf", "enemyId": "boss_wolf", "name": "黒晶の牙狼"}
-    ]
+    warps: [],
+    objects: []
+  },
+  field_04: {
+    id: 'field_04', name: '静寂の緑野：紫晶石の祭壇', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 3, gridY: 0,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: null,
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"left": {"map": "field_03", "x": 14.8, "y": 6.5}, "down": {"map": "field_10", "x": 3.5, "y": 1.1}},
+    tiles: [
+      '################',
+      '################',
+      '.........#######',
+      '..........######',
+      '...........#####',
+      '...........#####',
+      '...........#####',
+      '...........#####',
+      '..........######',
+      '........########',
+      '......##########',
+      '.....###########'
+    ],
+    warps: [],
+    objects: [{"id": "b_1_1", "type": "boss", "x": 4.0, "y": 5.5, "sprite": "boss_wolf", "enemyId": "boss_wolf", "name": "黒晶の牙狼"}]
+  },
+  field_05: {
+    id: 'field_05', name: '静寂の緑野：北東の霧深き森', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 4, gridY: 0,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"right": {"map": "field_06", "x": 1.1, "y": 7.5}, "down": {"map": "field_11", "x": 7.5, "y": 1.1}},
+    tiles: [
+      '################',
+      '####,,,,...#####',
+      '###,,,,,....####',
+      '##,,,,,,.....###',
+      '##,,,,,,,.......',
+      '##,,,,,,,,......',
+      '##,,,,,,,,......',
+      '##,,,,,,,,......',
+      '###,,,,,,,......',
+      '###,,,,,,,......',
+      '###,,,,,,....###',
+      '#####....#######'
+    ],
+    warps: [],
+    objects: []
+  },
+  field_06: {
+    id: 'field_06', name: '静寂の緑野：秘境の古代門', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 5, gridY: 0,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"left": {"map": "field_05", "x": 14.8, "y": 7.5}, "down": {"map": "field_12", "x": 7.5, "y": 1.1}},
+    tiles: [
+      '################',
+      '####,,,,,,,,####',
+      '###,,,,,,,,,,###',
+      '##,,,,,,,,,,,###',
+      '.............###',
+      '.............###',
+      '.............###',
+      '........~~...###',
+      '........~~...###',
+      '.............###',
+      '###........#####',
+      '#####....#######'
+    ],
+    warps: [],
+    objects: [{"id": "c_1_1_ne", "type": "chest", "x": 10.5, "y": 3.5, "sprite": "chest", "drops": ["rec_r1", "light_stone"], "label": "秘境の古代宝箱"}]
+  },
+  field_07: {
+    id: 'field_07', name: '静寂の緑野：滝上の岩段', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 0, gridY: 1,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_01", "x": 9.5, "y": 10.8}, "right": {"map": "field_08", "x": 1.1, "y": 6.5}, "down": {"map": "field_13", "x": 7.5, "y": 1.1}},
+    tiles: [
+      '########...#####',
+      '###,,,,,,...####',
+      '##,,,,,,,,...###',
+      '##,,,,,,,,,.....',
+      '##,,~~,,,,,,....',
+      '##,~~~~,,,,,....',
+      '##,,~~~~,,,,....',
+      '###,,~~~~,,,,...',
+      '###,,,~~~~,,,...',
+      '####,,,~~~~,,.##',
+      '####,,,,~~~~.###',
+      '######,,,~~~####'
+    ],
+    warps: [],
+    objects: []
+  },
+  field_08: {
+    id: 'field_08', name: '静寂の緑野：苔むす円塔遺跡', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 1, gridY: 1,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_02", "x": 6.5, "y": 10.8}, "left": {"map": "field_07", "x": 14.8, "y": 6.5}, "down": {"map": "field_14", "x": 8.5, "y": 1.1}},
+    tiles: [
+      '####....########',
+      '###......#######',
+      '##........######',
+      '...........#####',
+      '............####',
+      '............####',
+      '............####',
+      '............####',
+      '...........#####',
+      '##.........#####',
+      '###.......######',
+      '######....######'
+    ],
+    warps: [],
+    objects: [{"id": "g_1_1_ruin", "type": "gather", "x": 6.5, "y": 8.0, "sprite": "crystal", "drops": ["blue_shard", "light_stone"], "label": "円塔遺跡の蒼晶", "embeddedInBg": true}]
+  },
+  field_09: {
+    id: 'field_09', name: '静寂の緑野：祭壇への石段', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 2, gridY: 1,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_03", "x": 13.5, "y": 10.8}, "right": {"map": "field_10", "x": 1.1, "y": 6.5}, "down": {"map": "field_15", "x": 8.5, "y": 1.1}},
+    tiles: [
+      '###########.....',
+      '########........',
+      '######..........',
+      '#####...........',
+      '####............',
+      '####............',
+      '####............',
+      '###.............',
+      '###.............',
+      '###.............',
+      '##..............',
+      '######.....#####'
+    ],
+    warps: [],
+    objects: []
+  },
+  field_10: {
+    id: 'field_10', name: '静寂の緑野：霧の境界林', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 3, gridY: 1,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_04", "x": 3.5, "y": 10.8}, "left": {"map": "field_09", "x": 14.8, "y": 6.5}, "right": {"map": "field_11", "x": 1.1, "y": 8.5}, "down": {"map": "field_16", "x": 7.5, "y": 1.1}},
+    tiles: [
+      '.....###########',
+      '........########',
+      '..........######',
+      '...........#####',
+      '............####',
+      '.............###',
+      '..............##',
+      '................',
+      '................',
+      '................',
+      '.............###',
+      '#####.....######'
+    ],
+    warps: [],
+    objects: []
+  },
+  field_11: {
+    id: 'field_11', name: '静寂の緑野：古代列石の広場', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 4, gridY: 1,
+    w: 16, h: 12, startX: 2.5, startY: 2.5,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_05", "x": 7.5, "y": 10.8}, "left": {"map": "field_10", "x": 14.8, "y": 8.5}, "right": {"map": "field_12", "x": 1.1, "y": 6.5}, "down": {"map": "field_17", "x": 8.5, "y": 1.1}},
+    tiles: [
+      '#####....#######',
+      '###........#####',
+      '##..........####',
+      '##....~~~.......',
+      '##...~~~~~......',
+      '##...~~~~~......',
+      '##....~~~.......',
+      '................',
+      '................',
+      '................',
+      '###..........###',
+      '######....######'
+    ],
+    warps: [],
+    objects: []
+  },
+  field_12: {
+    id: 'field_12', name: '静寂の緑野：東の霧遺跡', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 5, gridY: 1,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_06", "x": 7.5, "y": 10.8}, "left": {"map": "field_11", "x": 14.8, "y": 6.5}, "down": {"map": "field_18", "x": 7.5, "y": 1.1}},
+    tiles: [
+      '#####....#######',
+      '###..........###',
+      '##...........###',
+      '.............###',
+      '.............###',
+      '.............###',
+      '.............###',
+      '.............###',
+      '.............###',
+      '.............###',
+      '###........#####',
+      '#####....#######'
+    ],
+    warps: [],
+    objects: []
+  },
+  field_13: {
+    id: 'field_13', name: '静寂の緑野：滝壺と西木橋・西', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 0, gridY: 2,
+    w: 16, h: 12, startX: 3.5, startY: 2.5,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_07", "x": 7.5, "y": 10.8}, "right": {"map": "field_14", "x": 1.1, "y": 8.5}, "down": {"map": "field_19", "x": 7.5, "y": 1.1}},
+    tiles: [
+      '######,,,~~~####',
+      '###,,,,,,~~~####',
+      '###,,,,,~~~~####',
+      '###,,,,,~~~~####',
+      '###,,,,~~~~~####',
+      '###,,,,~~~~~####',
+      '###,,,,~~~~~~..#',
+      '###,,,,~~~~~~DD.',
+      '###,,,,.....DDD.',
+      '##...........DD.',
+      '##............##',
+      '#####.....######'
+    ],
+    warps: [],
+    objects: [{"id": "c_1_1_west", "type": "chest", "x": 5.0, "y": 9.8, "sprite": "chest", "drops": ["potion", "iron_ore"], "label": "滝壺ほとりの宝箱", "embeddedInBg": true}]
+  },
+  field_14: {
+    id: 'field_14', name: '静寂の緑野：西木橋と河畔', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 1, gridY: 2,
+    w: 16, h: 12, startX: 2.5, startY: 2.5,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_08", "x": 8.5, "y": 10.8}, "left": {"map": "field_13", "x": 14.8, "y": 8.5}, "right": {"map": "field_15", "x": 1.1, "y": 6.5}, "down": {"map": "field_20", "x": 7.5, "y": 1.1}},
+    tiles: [
+      '######....######',
+      '###........#####',
+      '##..........####',
+      '##............##',
+      '##..............',
+      '##..............',
+      '...~~~~~~~......',
+      '.DD~~~~~~~~~~...',
+      '.DD~~~~~~~~~~~~~',
+      '.DD~~~~~~~~~~~~~',
+      '....,,,,,,......',
+      '#####.....######'
+    ],
+    warps: [],
+    objects: []
+  },
+  field_15: {
+    id: 'field_15', name: '静寂の緑野：中央木橋・西岸', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 2, gridY: 2,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_09", "x": 8.5, "y": 10.8}, "left": {"map": "field_14", "x": 14.8, "y": 6.5}, "right": {"map": "field_16", "x": 1.1, "y": 7.5}, "down": {"map": "field_21", "x": 9.5, "y": 1.1}},
+    tiles: [
+      '######.....#####',
+      '###..........###',
+      '##............##',
+      '##..............',
+      '..............DD',
+      '..............DD',
+      '..............DD',
+      '~~~~~~~~~~~~~~DD',
+      '~~~~~~~~~~~~~~DD',
+      '~~~~~~~~~~~~~~DD',
+      '..............DD',
+      '#####.........##'
+    ],
+    warps: [],
+    objects: []
+  },
+  field_16: {
+    id: 'field_16', name: '静寂の緑野：中央木橋・東岸', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 3, gridY: 2,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_10", "x": 7.5, "y": 10.8}, "left": {"map": "field_15", "x": 14.8, "y": 7.5}, "right": {"map": "field_17", "x": 1.1, "y": 5.5}, "down": {"map": "field_22", "x": 6.5, "y": 1.1}},
+    tiles: [
+      '#####.....######',
+      '###..........###',
+      '##............##',
+      '..............##',
+      'DD..............',
+      'DD..............',
+      'DD..............',
+      'DD~~~~~~~~~~~~~~',
+      'DD~~~~~~~~~~~~~~',
+      'DD~~~~~~~~~~~~~~',
+      'DD..............',
+      '##.........#####'
+    ],
+    warps: [],
+    objects: []
+  },
+  field_17: {
+    id: 'field_17', name: '静寂の緑野：飛び石の渡し', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 4, gridY: 2,
+    w: 16, h: 12, startX: 2.5, startY: 2.5,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_11", "x": 8.5, "y": 10.8}, "left": {"map": "field_16", "x": 14.8, "y": 5.5}, "right": {"map": "field_18", "x": 1.1, "y": 5.5}, "down": {"map": "field_23", "x": 7.5, "y": 1.1}},
+    tiles: [
+      '######....######',
+      '###..........###',
+      '##............##',
+      '................',
+      '................',
+      '................',
+      '~~..~~~~~~~~~~~~',
+      '~~..~~~~~~~~~~~~',
+      '~~..~~~~~~~~~~~~',
+      '~~..~~~~~~~~~~~~',
+      '................',
+      '#####.....######'
+    ],
+    warps: [],
+    objects: []
+  },
+  field_18: {
+    id: 'field_18', name: '静寂の緑野：東木橋のほとり', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 5, gridY: 2,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_12", "x": 7.5, "y": 10.8}, "left": {"map": "field_17", "x": 14.8, "y": 5.5}, "down": {"map": "field_24", "x": 7.5, "y": 1.1}},
+    tiles: [
+      '#####....#######',
+      '###..........###',
+      '##...........###',
+      '.............###',
+      '.............###',
+      '.............###',
+      '~~~~~~DDD~~~~###',
+      '~~~~~~DDD~~~~###',
+      '~~~~~~DDD~~~~###',
+      '~~~~~~DDD~~~~###',
+      '.............###',
+      '#####.....######'
+    ],
+    warps: [],
+    objects: []
+  },
+  field_19: {
+    id: 'field_19', name: '静寂の緑野：西の花畑と倒木', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 0, gridY: 3,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_13", "x": 7.5, "y": 10.8}, "right": {"map": "field_20", "x": 1.1, "y": 6.5}, "down": {"map": "field_25", "x": 7.5, "y": 1.1}},
+    tiles: [
+      '#####.....######',
+      '###..........###',
+      '##............##',
+      '##..............',
+      '##..............',
+      '##..............',
+      '##..............',
+      '##..............',
+      '##..............',
+      '##..............',
+      '###..........###',
+      '#####.....######'
+    ],
+    warps: [],
+    objects: [{"id": "g_1_1_a", "type": "gather", "x": 6.5, "y": 6.8, "sprite": "crystal", "drops": ["blue_shard", "iron_ore"], "label": "西の花畑の蒼晶露頭", "embeddedInBg": true}]
+  },
+  field_20: {
+    id: 'field_20', name: '静寂の緑野：西の森の分岐道', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 1, gridY: 3,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_14", "x": 7.5, "y": 10.8}, "left": {"map": "field_19", "x": 14.8, "y": 6.5}, "right": {"map": "field_21", "x": 1.1, "y": 6.5}, "down": {"map": "field_26", "x": 7.5, "y": 1.1}},
+    tiles: [
+      '#####.....######',
+      '###..........###',
+      '##............##',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '###..........###',
+      '#####.....######'
+    ],
+    warps: [],
+    objects: []
+  },
+  field_21: {
+    id: 'field_21', name: '静寂の緑野：中央遺跡広場・西', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 2, gridY: 3,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_15", "x": 9.5, "y": 10.8}, "left": {"map": "field_20", "x": 14.8, "y": 6.5}, "right": {"map": "field_22", "x": 1.1, "y": 6.5}, "down": {"map": "field_27", "x": 9.5, "y": 1.1}},
+    tiles: [
+      '#####.........##',
+      '###.............',
+      '##..............',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '###.............',
+      '#####.........##'
+    ],
+    warps: [],
+    objects: [{"id": "ev_pico", "type": "pico_event", "x": 12.5, "y": 5.5, "sprite": "pico", "name": "結晶スライム"}, {"id": "g_1_1_e", "type": "gather", "x": 12.8, "y": 2.5, "sprite": "crystal", "drops": ["blue_shard", "light_stone"], "label": "中央広場の蒼晶石", "embeddedInBg": true}]
+  },
+  field_22: {
+    id: 'field_22', name: '静寂の緑野：中央遺跡広場・東', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 3, gridY: 3,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_16", "x": 6.5, "y": 10.8}, "left": {"map": "field_21", "x": 14.8, "y": 6.5}, "right": {"map": "field_23", "x": 1.1, "y": 6.5}, "down": {"map": "field_28", "x": 6.5, "y": 1.1}},
+    tiles: [
+      '##.........#####',
+      '.............###',
+      '..............##',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '.............###',
+      '##.........#####'
+    ],
+    warps: [],
+    objects: []
+  },
+  field_23: {
+    id: 'field_23', name: '静寂の緑野：東の小川と木橋', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 4, gridY: 3,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_17", "x": 7.5, "y": 10.8}, "left": {"map": "field_22", "x": 14.8, "y": 6.5}, "right": {"map": "field_24", "x": 1.1, "y": 6.5}, "down": {"map": "field_29", "x": 7.5, "y": 1.1}},
+    tiles: [
+      '#####.....######',
+      '###..........###',
+      '##.......~~...##',
+      '.........DD.....',
+      '.........DD.....',
+      '.........~~.....',
+      '.........DD.....',
+      '.........DD.....',
+      '.........~~.....',
+      '.........~~.....',
+      '###......~~..###',
+      '#####....~~.####'
+    ],
+    warps: [],
+    objects: []
+  },
+  field_24: {
+    id: 'field_24', name: '静寂の緑野：東の野営地', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 5, gridY: 3,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_18", "x": 7.5, "y": 10.8}, "left": {"map": "field_23", "x": 14.8, "y": 6.5}, "down": {"map": "field_30", "x": 7.5, "y": 1.1}},
+    tiles: [
+      '#####.....######',
+      '###..........###',
+      '##...........###',
+      '.............###',
+      '.............###',
+      '.............###',
+      '.............###',
+      '.............###',
+      '.............###',
+      '.............###',
+      '###........#####',
+      '#####....#######'
+    ],
+    warps: [],
+    objects: [{"id": "c_1_1_b", "type": "chest", "x": 11.5, "y": 8.5, "sprite": "chest", "drops": ["rec_r1", "potion"], "label": "東野営地の補給箱", "embeddedInBg": true}]
+  },
+  field_25: {
+    id: 'field_25', name: '静寂の緑野：南西の倒木林', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 0, gridY: 4,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_19", "x": 7.5, "y": 10.8}, "right": {"map": "field_26", "x": 1.1, "y": 5.5}},
+    tiles: [
+      '#####.....######',
+      '###..........###',
+      '##............##',
+      '##..............',
+      '##..............',
+      '##..............',
+      '##..............',
+      '##..............',
+      '###..........###',
+      '####........####',
+      '################',
+      '################'
+    ],
+    warps: [],
+    objects: []
+  },
+  field_26: {
+    id: 'field_26', name: '静寂の緑野：南西の花野道', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 1, gridY: 4,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_20", "x": 7.5, "y": 10.8}, "left": {"map": "field_25", "x": 14.8, "y": 5.5}, "right": {"map": "field_27", "x": 1.1, "y": 5.5}},
+    tiles: [
+      '#####.....######',
+      '###..........###',
+      '##............##',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '###..........###',
+      '####........####',
+      '################',
+      '################'
+    ],
+    warps: [],
+    objects: [{"id": "c_1_1_f", "type": "chest", "x": 10.0, "y": 3.2, "sprite": "chest", "drops": ["potion", "iron_ore"], "label": "南西花野の忘れ物箱", "embeddedInBg": true}]
+  },
+  field_27: {
+    id: 'field_27', name: '静寂の緑野：開拓キャンプ・西', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 2, gridY: 4,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: null,
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_21", "x": 9.5, "y": 10.8}, "left": {"map": "field_26", "x": 14.8, "y": 5.5}, "right": {"map": "field_28", "x": 1.1, "y": 6.5}},
+    tiles: [
+      '#####.........##',
+      '###.............',
+      '##..............',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '###.............',
+      '#####...........',
+      '#############EEE',
+      '#############EEE'
+    ],
+    warps: [{"x": 13, "y": 10, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 14, "y": 10, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 15, "y": 10, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 13, "y": 11, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 14, "y": 11, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 15, "y": 11, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}],
+    objects: []
+  },
+  field_28: {
+    id: 'field_28', name: '静寂の緑野：開拓ベースキャンプ', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 3, gridY: 4,
+    w: 16, h: 12, startX: 4.5, startY: 6.5,
+    mobs: null,
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_22", "x": 6.5, "y": 10.8}, "left": {"map": "field_27", "x": 14.8, "y": 6.5}, "right": {"map": "field_29", "x": 1.1, "y": 5.5}},
+    tiles: [
+      '##.........#####',
+      '.............###',
+      '..............##',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '.............###',
+      '...........#####',
+      'EEE#############',
+      'EEE#############'
+    ],
+    warps: [{"x": 0, "y": 10, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 1, "y": 10, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 2, "y": 10, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 0, "y": 11, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 1, "y": 11, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}, {"x": 2, "y": 11, "toMap": "world_1", "toX": 14.5, "toY": 18.5, "isExit": true}],
+    objects: [{"id": "npc_camp_guard", "type": "npc", "x": 6.5, "y": 5.0, "sprite": "npc_guts", "name": "開拓隊の連絡員"}]
+  },
+  field_29: {
+    id: 'field_29', name: '静寂の緑野：南東の林道', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 4, gridY: 4,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_23", "x": 7.5, "y": 10.8}, "left": {"map": "field_28", "x": 14.8, "y": 5.5}, "right": {"map": "field_30", "x": 1.1, "y": 5.5}},
+    tiles: [
+      '#####....~~.####',
+      '###..........###',
+      '##............##',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '###..........###',
+      '####........####',
+      '################',
+      '################'
+    ],
+    warps: [],
+    objects: []
+  },
+  field_30: {
+    id: 'field_30', name: '静寂の緑野：南東の丸木橋', isTown: false, isInterior: false, isFieldDistrict: true, fieldGroup: '1-1', gridX: 5, gridY: 4,
+    w: 16, h: 12, startX: 8.0, startY: 6.0,
+    mobs: ['wolf', 'beetle', 'mushroom', 'c_goblin', 'c_shroom', 'c_slime', 'c_beetle', 'c_sprout', 'c_rat', 'c_boar'],
+    skyTop: '#0f2942', skyMid: '#235a7a', groundCol: '#2d4c39',
+    neighbors: {"up": {"map": "field_24", "x": 7.5, "y": 10.8}, "left": {"map": "field_29", "x": 14.8, "y": 5.5}},
+    tiles: [
+      '#####....#######',
+      '###..........###',
+      '##...........###',
+      '......DD~~~~~###',
+      '......DD~~~~~###',
+      '......DD~~~~~###',
+      '.............###',
+      '.............###',
+      '###........#####',
+      '#####....#######',
+      '################',
+      '################'
+    ],
+    warps: [],
+    objects: [{"id": "c_1_1_d", "type": "chest", "x": 11.5, "y": 2.5, "sprite": "chest", "drops": ["hipotion", "ether"], "label": "丸木橋先の宝箱", "embeddedInBg": true}]
   },
   '1-2': {
     id: '1-2', name: 'エリア1-2：沈黙の時計塔', isTown: false, isInterior: false,
@@ -2492,6 +3204,12 @@ function startSlideTransition(dir, targetMapId, targetX, targetY) {
   mapState.warpCooldown = 20;
   document.getElementById('hdr-loc').textContent = m.name;
   document.getElementById('town-warp-box').style.display = (m.isTown && !m.isInterior) ? 'block' : 'none';
+  document.getElementById('btn-field-map').style.display = m.isFieldDistrict ? 'inline-block' : 'none';
+  if (m.isFieldDistrict) {
+    if (!state.visitedFields) state.visitedFields = {};
+    state.visitedFields[targetMapId] = true;
+    preloadFieldNeighbors(targetMapId);
+  }
   CHUNK_CACHE.chunks = {};
 
   slideState = { active: true, dir, progress: 0, duration: 18, prevCanvas: snap };
@@ -2507,6 +3225,7 @@ function createInitialState() {
       bossWolfDefeated: false, bossGolemDefeated: false, bossGriffonDefeated: false
     },
     openedObjects: {},
+    visitedFields: {},
     weapons: [wAllen],
     items: {
       potion: 4, hipotion: 1, ether: 2, protect_gem: 1,
@@ -2806,7 +3525,7 @@ function loadGame() {
   document.getElementById('title-screen').style.display = 'none';
   document.getElementById('intro-screen').style.display = 'none';
   document.getElementById('btn-to-title').style.display = 'inline-block';
-  const loadMap = (payload.mapId && MAPS[payload.mapId]) ? payload.mapId : 'town_06'; const loadX = (loadMap === payload.mapId && payload.px) ? payload.px : MAPS[loadMap].startX; const loadY = (loadMap === payload.mapId && payload.py) ? payload.py : MAPS[loadMap].startY; enterMap(loadMap, loadX, loadY);
+  const rawMid = payload.mapId === '1-1' ? 'field_28' : payload.mapId; const loadMap = (rawMid && MAPS[rawMid]) ? rawMid : 'town_06'; const loadX = (loadMap === payload.mapId && payload.px) ? payload.px : MAPS[loadMap].startX; const loadY = (loadMap === payload.mapId && payload.py) ? payload.py : MAPS[loadMap].startY; enterMap(loadMap, loadX, loadY);
   showToast('セーブデータをロードしました！');
 }
 
@@ -2829,7 +3548,13 @@ function enterMap(mapId, sx, sy, withFade = false) {
     document.getElementById('hdr-loc').textContent = m.name;
     document.getElementById('field-return-box').style.display = m.isTown ? 'none' : 'flex';
     document.getElementById('btn-to-world').style.display = (!m.isTown && !m.isWorld) ? 'inline-block' : 'none';
+    document.getElementById('btn-field-map').style.display = m.isFieldDistrict ? 'inline-block' : 'none';
     document.getElementById('town-warp-box').style.display = (m.isTown && !m.isInterior) ? 'block' : 'none';
+    if (m.isFieldDistrict) {
+      if (!state.visitedFields) state.visitedFields = {};
+      state.visitedFields[mapId] = true;
+      preloadFieldNeighbors(mapId);
+    }
     updateHeaderAndParty();
     updateQuestBanner();
   };
@@ -2841,14 +3566,21 @@ function enterMap(mapId, sx, sy, withFade = false) {
   } else apply();
 }
 
-function warpToTown() { enterMap('town_11', 7.8, 4.8, true); showToast('飛空艇で港町ルミナへ帰還した！'); }
+function warpToTown(skipConfirm = false) { enterMap('town_11', 7.8, 4.8, true); showToast('飛空艇で港町ルミナへ帰還した！'); }
+function confirmWarpToTown() {
+  askConfirm('港町ルミナへ帰還', '飛空艇を呼んで港町ルミナへ帰還しますか？', () => warpToTown(true));
+}
+function confirmReturnToWorldMap() {
+  askConfirm('ワールドマップへ戻る', '現在のエリアを出て地上ワールドマップへ戻りますか？', () => returnToWorldMap());
+}
 function returnToWorldMap() {
   const exitCoords = {
     '1-1': { x: 14.5, y: 18.5 },
     '1-2': { x: 26.5, y: 12.5 },
     '1-3': { x: 38.5, y: 17.5 }
   };
-  const pos = exitCoords[mapState.mapId] || { x: 9.5, y: 26.5 };
+  const key = mapState.mapId.startsWith('field_') ? '1-1' : mapState.mapId;
+  const pos = exitCoords[key] || { x: 9.5, y: 26.5 };
   enterMap('world_1', pos.x, pos.y, true);
 }
 
@@ -2879,7 +3611,7 @@ function isPointWalkable(map, x, y) {
 function updatePlayerMovement() {
   if (slideState.active) return;
   if (document.getElementById('dialogue-overlay').style.display === 'flex') return;
-  if (document.getElementById('modal-overlay').style.display === 'flex') return;
+  if (document.getElementById('modal-overlay').style.display === 'flex' || document.getElementById('confirm-overlay').style.display === 'flex') return;
   if (mapState.warpCooldown > 0) mapState.warpCooldown--;
 
   let vx = 0, vy = 0;
@@ -2951,7 +3683,7 @@ function updatePlayerMovement() {
         mapState.encDist += step;
         if (mapState.encDist > 7.8) {
           const ch = map.tiles[Math.floor(mapState.py)][Math.floor(mapState.px)];
-          if ((ch === ',' || ch === 'F') && Math.random() < 0.013) {
+          if ((ch === ',' || ch === 'F' || (map.isFieldDistrict && ch === '.')) && Math.random() < 0.012) {
             mapState.encDist = 0;
             const pool = map.mobs;
             const e1 = pool[Math.floor(Math.random() * pool.length)];
@@ -2977,7 +3709,7 @@ function findNearestInteractable() {
 
 function interactMap() {
   if (document.getElementById('dialogue-overlay').style.display === 'flex') { advanceDialogue(); return; }
-  if (document.getElementById('modal-overlay').style.display === 'flex') return;
+  if (document.getElementById('modal-overlay').style.display === 'flex' || document.getElementById('confirm-overlay').style.display === 'flex') return;
   const target = findNearestInteractable();
   if (!target) { showToast('近くに話せる人や調べられるものがないようだ'); return; }
   handleObjectInteraction(target);
@@ -2993,7 +3725,9 @@ function handleObjectInteraction(obj) {
         { speaker: 'システム', img: 'rina', text: '★ リナ（機工師）が仲間に加わった！ 鍛冶工房で武器の二軸強化も利用できるようになった！' }
       ], () => { state.flags.rinaJoined = true; recruitMember('rina'); showToast('リナが仲間に加わった！'); });
     } else {
-      startDialogue([{ speaker: 'リナ', img: 'rina', text: '武器の強化だね！ 素材で攻撃力Lvを上げるか、古代レシピでスキルLvに挑むか選んでよ！' }], () => openBlacksmithModal());
+      startDialogue([{ speaker: 'リナ', img: 'rina', text: '武器の強化だね！ 素材で攻撃力Lvを上げるか、古代レシピでスキルLvに挑むか選んでよ！' }], () => {
+        askConfirm('🔨 リナの鍛冶工房', '鍛冶工房のメニューを開きますか？', () => openBlacksmithModal());
+      });
     }
     return;
   }
@@ -3017,16 +3751,34 @@ function handleObjectInteraction(obj) {
   }
 
   if (obj.id === 'npc_hermes') {
-    startDialogue([{ speaker: '老神官エルメス', pixel: 'npc_hermes', text: 'ようこそ天空の聖堂へ。基本職Lv.40で上位職、上位職Lv.60でマスター職へ昇格できる。マスター職に就けば他職へ転職できぬが、強大な力を得るぞ。' }], () => openTempleModal());
+    startDialogue([{ speaker: '老神官エルメス', pixel: 'npc_hermes', text: 'ようこそ天空の聖堂へ。基本職Lv.40で上位職、上位職Lv.60でマスター職へ昇格できる。マスター職に就けば他職へ転職できぬが、強大な力を得るぞ。' }], () => {
+      askConfirm('🏛 天空の聖堂', '転職・上位昇格のメニューを開きますか？', () => openTempleModal());
+    });
     return;
   }
   if (obj.id === 'npc_mia') {
-    startDialogue([{ speaker: '看板娘ミア', pixel: 'npc_mia', text: 'いらっしゃいませ！ 30Gでゆっくりお休みになりますか？（全員のHP・MPが全快します）' }], () => restAtInn());
+    startDialogue([{ speaker: '看板娘ミア', pixel: 'npc_mia', text: 'いらっしゃいませ！ 宿屋『雲上の止まり木』へようこそ！' }], () => {
+      askConfirm('🛏 宿屋『雲上の止まり木』', '30Gで宿泊しますか？<br><small style="color:#94a3b8;">全員のHP・MPが全快します。（所持金: ' + state.gold + 'G）</small>', () => restAtInn());
+    });
     return;
   }
   if (obj.id === 'npc_guts') {
-    if (!state.flags.kyleJoined) startDialogue([{ speaker: '整備士ガッツ', pixel: 'npc_guts', text: '飛空艇の整備はバッチリだぜ！ だが降下許可は北東の【開拓ギルド本部】に入ってバルドさんから貰ってきてくれよな！' }], () => openShopModal());
-    else openDockMenuModal();
+    if (!state.flags.kyleJoined) {
+      startDialogue([{ speaker: '整備士ガッツ', pixel: 'npc_guts', text: '飛空艇の整備はバッチリだぜ！ だが降下許可は北東の【開拓ギルド本部】に入ってバルドさんから貰ってきてくれよな！' }], () => {
+        askConfirm('🧪 雑貨屋・防具', '雑貨屋・防具の購入メニューを開きますか？', () => openShopModal());
+      });
+    } else {
+      startDialogue([{ speaker: '整備士ガッツ', pixel: 'npc_guts', text: 'おっ、地上への降下か？ それとも補給やピコのおやつか？' }], () => {
+        askConfirm('⛵ 飛空艇ドック', '飛空艇ドック（地上降下・雑貨屋）のメニューを開きますか？', () => openDockMenuModal());
+      });
+    }
+    return;
+  }
+  if (obj.id === 'npc_camp_guard') {
+    startDialogue([
+      { speaker: '開拓隊の連絡員', pixel: 'npc_guts', text: 'ここがエリア1-1『静寂の緑野』のベースキャンプだ！ 北の中央遺跡広場や、大河の3つの橋を越えた先に『黒晶の牙狼』が潜んでいるぞ。' },
+      { speaker: '開拓隊の連絡員', pixel: 'npc_guts', text: 'キャンプ内は魔物が出ないから安心しな。道に迷ったら右上の『📍 緑野の地図』で確認するといいぜ！' }
+    ]);
     return;
   }
   if (obj.id === 'npc_tobio') { startDialogue([{ speaker: '同期トビオ', pixel: 'npc_tobio', text: 'よっアレン！ エリア1-1の奥に紫の角が生えたデカい狼がいるらしい。結晶槍や『部位狙い』で角を壊すのがコツだってさ！' }]); return; }
@@ -3114,7 +3866,7 @@ function handleObjectInteraction(obj) {
   }
 }
 
-// ==================== CHUNK-CACHED 60FPS MAP RENDERER (v5.9) ====================
+// ==================== CHUNK-CACHED 60FPS MAP RENDERER (v6.0) ====================
 const CHUNK_TILES = 16; // 16x16 tiles per chunk (~704x704px) -> always stays well under iOS Safari GPU texture limits!
 let CHUNK_CACHE = { mapId: null, ts: 0, tilesetLoaded: false, chunks: {} };
 let CANVAS_METRICS = { mapW: 0, mapH: 0, btlW: 0, btlH: 0, dpr: 1, dirty: true };
@@ -3457,7 +4209,7 @@ function getOrBuildChunk(map, TS, cx, cy) {
     }
   }
 
-  // 3.4. Real Pipoya TILESET Interior Furniture, Rugs, Sunbeams & Wall Decor (v5.9)
+  // 3.4. Real Pipoya TILESET Interior Furniture, Rugs, Sunbeams & Wall Decor (v6.0)
   if (map.interiorProps) {
     // Pass 1: Floor Rugs (using real TILESET carpet tiles when loaded) & Window Sunbeams
     for (const pr of map.interiorProps) {
@@ -3633,7 +4385,7 @@ function drawMapCanvas() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const TS = (W < 520) ? 44 : TILE_SIZE;
 
-  const curTsReady = map.isWorld ? WORLD_TILESET._loaded : (map.isInterior && INT_BGS[map.id] ? INT_BGS[map.id]._loaded : (map.isTownDistrict && TOWN_BGS[map.id] ? TOWN_BGS[map.id]._loaded : TILESET._loaded));
+  const curTsReady = map.isWorld ? WORLD_TILESET._loaded : (map.isInterior && INT_BGS[map.id] ? INT_BGS[map.id]._loaded : (map.isTownDistrict && TOWN_BGS[map.id] ? TOWN_BGS[map.id]._loaded : (map.isFieldDistrict && FIELD_BGS[map.id] ? FIELD_BGS[map.id]._loaded : TILESET._loaded)));
   if (CHUNK_CACHE.mapId !== map.id || CHUNK_CACHE.ts !== TS || CHUNK_CACHE.tilesetLoaded !== curTsReady) {
     CHUNK_CACHE = { mapId: map.id, ts: TS, tilesetLoaded: curTsReady, chunks: {} };
   }
@@ -3664,7 +4416,7 @@ function drawMapCanvas() {
   }
 
   // 1. Parallax 1-Sheet Background (Interior int_*.jpg OR Town District town_*.jpg) OR Chunk Blit
-  const singleBg = map.isInterior ? INT_BGS[map.id] : (map.isTownDistrict ? TOWN_BGS[map.id] : null);
+  const singleBg = map.isInterior ? INT_BGS[map.id] : (map.isTownDistrict ? TOWN_BGS[map.id] : (map.isFieldDistrict ? FIELD_BGS[map.id] : null));
   if (singleBg && singleBg._loaded && singleBg.img) {
     ctx.save();
     ctx.imageSmoothingEnabled = true;
@@ -3675,7 +4427,7 @@ function drawMapCanvas() {
       ctx.fillStyle = 'rgba(15, 23, 42, 0.72)'; ctx.fillRect(exX - 24, exY - 11, 48, 15);
       ctx.fillStyle = '#fde047'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('▼EXIT', exX, exY);
-    } else if (map.isTownDistrict && map.neighbors) {
+    } else if ((map.isTownDistrict || map.isFieldDistrict) && map.neighbors) {
       // Subtle animated edge arrows showing connected districts
       const pulse = 0.55 + Math.sin(globalTick * 0.12) * 0.28;
       ctx.fillStyle = `rgba(253, 224, 71, ${pulse})`;
@@ -3790,7 +4542,7 @@ function drawMapCanvas() {
     } else {
       const obj = d.obj;
       const sx = Math.floor(obj.x * TS - camX), sy = Math.floor(obj.y * TS - camY);
-      const isEmbedded = obj.embeddedInBg && ((map.isInterior && INT_BGS[map.id] && INT_BGS[map.id]._loaded) || (map.isTownDistrict && TOWN_BGS[map.id] && TOWN_BGS[map.id]._loaded));
+      const isEmbedded = obj.embeddedInBg && ((map.isInterior && INT_BGS[map.id] && INT_BGS[map.id]._loaded) || (map.isTownDistrict && TOWN_BGS[map.id] && TOWN_BGS[map.id]._loaded) || (map.isFieldDistrict && FIELD_BGS[map.id] && FIELD_BGS[map.id]._loaded));
       if ((obj.type === 'chest' || obj.type === 'gather') && state.openedObjects[obj.id]) {
         if (!isEmbedded) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(sx - 12, sy - 8, 24, 12); }
         continue;
@@ -3886,7 +4638,7 @@ function canvasCoords(e) {
 }
 mapCanvasEl.addEventListener('pointerdown', e => {
   if (document.getElementById('dialogue-overlay').style.display === 'flex') return;
-  if (document.getElementById('modal-overlay').style.display === 'flex') return;
+  if (document.getElementById('modal-overlay').style.display === 'flex' || document.getElementById('confirm-overlay').style.display === 'flex') return;
   mapCanvasEl.setPointerCapture(e.pointerId);
   const pt = canvasCoords(e);
   joy.active = true; joy.pointerId = e.pointerId;
@@ -3911,6 +4663,48 @@ mapCanvasEl.addEventListener('pointerup', endJoy);
 mapCanvasEl.addEventListener('pointercancel', endJoy);
 
 // ==================== MODALS (DOCK, BLACKSMITH, TEMPLE, SHOP, STATUS) ====================
+let confirmCallback = null;
+function askConfirm(title, msgHtml, onYes) {
+  confirmCallback = onYes;
+  document.getElementById('confirm-title').textContent = title;
+  document.getElementById('confirm-msg').innerHTML = msgHtml;
+  document.getElementById('confirm-overlay').style.display = 'flex';
+}
+function closeConfirm(yes) {
+  document.getElementById('confirm-overlay').style.display = 'none';
+  const cb = confirmCallback;
+  confirmCallback = null;
+  if (yes && cb) cb();
+}
+
+function openFieldMapModal() {
+  const visited = state.visitedFields || {};
+  let cells = '';
+  for (let i = 1; i <= 30; i++) {
+    const fid = `field_${String(i).padStart(2, '0')}`;
+    const isHere = mapState.mapId === fid;
+    const isVis = !!visited[fid] || isHere;
+    let icon = '';
+    if (i === 4) icon = '👑';
+    else if (i === 28 || i === 27) icon = '⛺';
+    else if (i === 21 && !state.flags.picoJoined) icon = '💎';
+    const bg = isHere
+      ? 'background:rgba(79,70,229,0.72); border-color:#fde047; color:#fde047;'
+      : isVis
+        ? 'background:rgba(21,128,61,0.38); border-color:#4ade80; color:#e2e8f0;'
+        : 'background:rgba(15,23,42,0.85); border-color:#334155; color:#475569;';
+    cells += `<div style="padding:6px 4px; border:1.5px solid; border-radius:5px; text-align:center; font-size:10.5px; font-weight:bold; ${bg}">${isHere ? '📍' : icon}${String(i).padStart(2, '0')}</div>`;
+  }
+  const curName = MAPS[mapState.mapId] ? MAPS[mapState.mapId].name : '静寂の緑野';
+  openModal('📍 静寂の緑野 — 30エリア全体図（6×5）', `
+    <div style="font-size:12px; color:#38bdf8; margin-bottom:8px;">現在地：<strong>${curName}</strong>（⛺キャンプ / 👑紫晶石の祭壇）</div>
+    <div style="display:grid; grid-template-columns:repeat(6, 1fr); gap:4px; margin-bottom:12px;">${cells}</div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn-primary" style="flex:1; margin:0; padding:9px; font-size:13px;" onclick="askConfirm('ベースキャンプへ戻る', '開拓ベースキャンプ（エリア28）へ移動しますか？', () => { closeModal(); enterMap('field_28', 4.5, 6.5, true); })">⛺ キャンプへ戻る</button>
+    </div>
+  `);
+}
+
 function openModal(title, html) { document.getElementById('modal-title').textContent = title; document.getElementById('modal-body').innerHTML = html; document.getElementById('modal-overlay').style.display = 'flex'; }
 function closeModal() { document.getElementById('modal-overlay').style.display = 'none'; updateHeaderAndParty(); }
 
@@ -3949,7 +4743,7 @@ function openDockMenuModal() {
     <div style="font-size:12px; color:#38bdf8; margin-bottom:10px;">整備士ガッツ：「おっ、地上への降下か？ それとも補給やピコのおやつか？」</div>
     <div class="list-card" style="border-color:#6ee7b7; background:rgba(6,78,59,0.35);"><div><strong style="color:#6ee7b7;">🌍 地上ワールドマップへ降下する（おすすめ）</strong><br><small style="color:#cbd5e1;">広大な地上世界を歩いて探索し、エリア1-1〜1-3へ直接向かいます！</small></div><button class="btn-sm" style="background:#059669; border-color:#6ee7b7;" onclick="closeModal(); enterMap('world_1', 9.5, 26.5, true);">ワールドへ降下</button></div>
     <div style="font-size:11px; color:#94a3b8; margin:6px 0 4px;">▼ 各エリアへ直接ファストトラベル</div>
-    <div class="list-card"><div><strong>エリア1-1：静寂の緑野</strong> <span class="badge">推奨 Lv.5〜10</span><br><small style="color:#94a3b8;">最初の地上フィールド。結晶スライム『ピコ』との出会いと中ボス『黒晶の牙狼』</small></div><button class="btn-sm" style="background:#b45309;" onclick="closeModal(); enterMap('1-1', undefined, undefined, true);">直接降下</button></div>
+    <div class="list-card"><div><strong>エリア1-1：静寂の緑野</strong> <span class="badge">推奨 Lv.5〜10</span><br><small style="color:#94a3b8;">最初の地上フィールド。結晶スライム『ピコ』との出会いと中ボス『黒晶の牙狼』</small></div><button class="btn-sm" style="background:#b45309;" onclick="closeModal(); enterMap('field_28', undefined, undefined, true);">直接降下</button></div>
     <div class="list-card"><div><strong>エリア1-2：沈黙の時計塔</strong> <span class="badge">推奨 Lv.11〜15</span><br><small style="color:#94a3b8;">500年前の古代遺跡。中ボス『旧文明の守護機兵』が眠る</small></div><button class="btn-sm" style="background:#b45309;" ${f.bossWolfDefeated?'':'disabled'} onclick="closeModal(); enterMap('1-2', undefined, undefined, true);">${f.bossWolfDefeated?'降下する':'1-1ボス撃破で解放'}</button></div>
     <div class="list-card"><div><strong>エリア1-3：大聖堂跡・霧の祭壇</strong> <span class="badge">推奨 Lv.16〜20</span><br><small style="color:#94a3b8;">第1章クライマックス。ボス『瘴翼のグリフォン』との決戦</small></div><button class="btn-sm" style="background:#b45309;" ${f.bossGolemDefeated?'':'disabled'} onclick="closeModal(); enterMap('1-3', undefined, undefined, true);">${f.bossGolemDefeated?'降下する':'1-2ボス撃破で解放'}</button></div>
     <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="openShopModal()">🧪 雑貨屋・防具購入 ＆ ピコ魔石給餌へ</button></div>
@@ -3983,7 +4777,7 @@ function openStatusModal(memberIdx = 0) {
     <div class="tab-row">${tabs}</div>
     <div class="list-card" style="justify-content:flex-start;">
       <img src="images/${m.id}.png" alt="${m.name}" style="height:84px; width:auto; object-fit:contain;" onerror="this.style.display='none'">
-      <div><strong style="font-size:15px; color:#fde68a;">${m.name}</strong>（${m.role}）<br>職業：<strong>${job.name}</strong>（Lv.${m.lv} / EXP ${m.exp}/${m.lv*50}） ${m.lockedMaster?'<span class="tag tag-c">マスター職確定</span>':''}<br>HP: ${m.hp}/${st.maxHp} | MP: ${m.mp}/${st.maxMp} | 攻撃: ${st.atk} | 防御: ${st.def} | 魔力: ${st.mag} | 素早さ: ${st.spd}</div>
+      <div><strong style="font-size:15px; color:#fde68a;">${m.name}</strong>（${m.role}）<br>職業：<strong>${job.name}</strong>（Lv.${m.lv} / EXP ${m.exp}/${m.lv*500}） ${m.lockedMaster?'<span class="tag tag-c">マスター職確定</span>':''}<br>HP: ${m.hp}/${st.maxHp} | MP: ${m.mp}/${st.maxMp} | 攻撃: ${st.atk} | 防御: ${st.def} | 魔力: ${st.mag} | 素早さ: ${st.spd}</div>
     </div>
     <div style="margin-bottom:10px;"><label style="font-size:12px; color:#fde68a;">装備武器（職業相性: <span class="tag tag-${st.apt.toLowerCase()}">${st.apt}</span>）</label><br><select style="width:100%; padding:6px; background:#0f172a; color:#fff; border:1px solid #475569; border-radius:4px; margin-top:4px;" onchange="equipWeapon(${memberIdx}, this.value)">${weaponOptions}</select></div>
     <div style="margin-bottom:12px;"><label style="font-size:12px; color:#fde68a;">装備防具</label><br><select style="width:100%; padding:6px; background:#0f172a; color:#fff; border:1px solid #475569; border-radius:4px; margin-top:4px;" onchange="equipArmor(${memberIdx}, this.value)">${armorOptions}</select></div>
@@ -4032,29 +4826,51 @@ function openBlacksmithModal(tab = 'upgrade') {
   }
   openModal('🔨 リナの鍛冶工房', tabs + content);
 }
-function upgradeWeaponAtk(wIdx, matKey) { const w = state.weapons[wIdx]; if (w.atkLv >= 10 || (state.items[matKey]||0) <= 0) return; state.items[matKey]--; w.atkExp += ITEMS_MASTER[matKey].exp; while (w.atkExp >= 100 && w.atkLv < 10) { w.atkExp -= 100; w.atkLv++; showToast(`${w.name} の ATK Lv が ${w.atkLv} に上がった！`); } openBlacksmithModal('upgrade'); }
-function repairWeapon(wIdx) { if (state.gold < 150) { showToast('150G必要です'); return; } state.gold -= 150; state.weapons[wIdx].damaged = false; showToast('リナが武器を修理した！'); openBlacksmithModal('upgrade'); }
+function upgradeWeaponAtk(wIdx, matKey) {
+  const w = state.weapons[wIdx]; const mat = ITEMS_MASTER[matKey];
+  if (!w || w.atkLv >= 10 || (state.items[matKey]||0) <= 0) return;
+  askConfirm('🔨 武器ATK強化の確認', `<strong>${mat.name}</strong> を1個消費して、<strong>${w.name}</strong> のATK Lvを強化しますか？<br><small style="color:#94a3b8;">獲得経験値: +${mat.exp}</small>`, () => {
+    state.items[matKey]--; w.atkExp += mat.exp;
+    while (w.atkExp >= 100 && w.atkLv < 10) { w.atkExp -= 100; w.atkLv++; showToast(`${w.name} の ATK Lv が ${w.atkLv} に上がった！`); }
+    openBlacksmithModal('upgrade');
+  });
+}
+function repairWeapon(wIdx) {
+  const w = state.weapons[wIdx];
+  if (state.gold < 150) { showToast('150G必要です'); return; }
+  askConfirm('🔨 武器修理の確認', `150Gで <strong>${w.name}</strong> を修理しますか？`, () => {
+    state.gold -= 150; state.weapons[wIdx].damaged = false; showToast('リナが武器を修理した！'); openBlacksmithModal('upgrade');
+  });
+}
 function upgradeWeaponSkill(wIdx, recKey) {
-  const w = state.weapons[wIdx]; const r = ITEMS_MASTER[recKey]; if (w.skillLv >= 5 || (state.items[recKey]||0) <= 0) return;
-  state.items[recKey]--; const diff = w.rarity - r.rarity;
+  const w = state.weapons[wIdx]; const r = ITEMS_MASTER[recKey];
+  if (!w || w.skillLv >= 5 || (state.items[recKey]||0) <= 0) return;
+  const diff = w.rarity - r.rarity;
   const rate = diff <= -1 ? 95 : diff === 0 ? 70 : diff === 1 ? 40 : 10;
-  if (Math.random() * 100 < rate) { w.skillLv++; showToast(`大成功！ ${w.name} のスキルが Lv.${w.skillLv} になった！`); }
-  else {
-    if (diff <= -1) showToast('合成失敗……だが武器は無事だった！');
-    else if (diff === 0) { w.atkLv = Math.max(1, w.atkLv - 1); showToast('合成失敗！ ATK Lvが1下がってしまった……'); }
-    else if (diff === 1) { w.damaged = true; showToast('合成失敗！ 武器が損傷してしまった（修理が必要）'); }
+  const risk = diff <= -1 ? '安全（失敗時ペナルティなし）' : diff === 0 ? '失敗時ATK Lv-1' : diff === 1 ? '失敗時武器が損傷' : '⚠ 失敗時武器が消滅！（保護結晶で防御）';
+  askConfirm('✨ スキルLv強化の確認', `<strong>${r.name}</strong> を使って <strong>${w.name}</strong> のスキルLv強化に挑みますか？<br><small style="color:${diff>=2?'#f87171':'#fde68a'};">成功率: ${rate}% ／ ${risk}</small>`, () => {
+    state.items[recKey]--;
+    if (Math.random() * 100 < rate) { w.skillLv++; showToast(`大成功！ ${w.name} のスキルが Lv.${w.skillLv} になった！`); }
     else {
-      if (state.items.protect_gem > 0) { state.items.protect_gem--; showToast('失敗！ だが『アークの保護結晶』が武器消滅を防いだ！'); }
-      else { const lost = w.name; state.weapons.splice(wIdx, 1); state.party.forEach(m => { if (m.weaponUid === w.uid) m.weaponUid = state.weapons[0]?.uid || null; }); showToast(`惨劇！ ${lost} は砕け散り消滅した……`); }
+      if (diff <= -1) showToast('合成失敗……だが武器は無事だった！');
+      else if (diff === 0) { w.atkLv = Math.max(1, w.atkLv - 1); showToast('合成失敗！ ATK Lvが1下がってしまった……'); }
+      else if (diff === 1) { w.damaged = true; showToast('合成失敗！ 武器が損傷してしまった（修理が必要）'); }
+      else {
+        if (state.items.protect_gem > 0) { state.items.protect_gem--; showToast('失敗！ だが『アークの保護結晶』が武器消滅を防いだ！'); }
+        else { const lost = w.name; state.weapons.splice(wIdx, 1); state.party.forEach(m => { if (m.weaponUid === w.uid) m.weaponUid = state.weapons[0]?.uid || null; }); showToast(`惨劇！ ${lost} は砕け散り消滅した……`); }
+      }
     }
-  }
-  openBlacksmithModal('skill');
+    openBlacksmithModal('skill');
+  });
 }
 function craftWeapon(recId) {
   const r = WEAPON_RECIPES.find(x => x.id === recId); if (state.gold < r.costGold) return;
   for (const [k, cnt] of Object.entries(r.mats)) if ((state.items[k]||0) < cnt) return;
-  state.gold -= r.costGold; for (const [k, cnt] of Object.entries(r.mats)) state.items[k] -= cnt;
-  state.weapons.push(makeWeapon(r.id)); showToast(`${r.name} を生産した！`); openBlacksmithModal('craft');
+  const matStr = Object.entries(r.mats).map(([k, cnt]) => `${ITEMS_MASTER[k].name}×${cnt}`).join('、');
+  askConfirm('🔨 新規武器生産の確認', `<strong>${r.costGold}G</strong> と素材（${matStr}）を消費して <strong>${r.name}</strong> を生産しますか？`, () => {
+    state.gold -= r.costGold; for (const [k, cnt] of Object.entries(r.mats)) state.items[k] -= cnt;
+    state.weapons.push(makeWeapon(r.id)); showToast(`${r.name} を生産した！`); openBlacksmithModal('craft');
+  });
 }
 
 function openTempleModal(memberIdx = 0) {
@@ -4074,8 +4890,26 @@ function openTempleModal(memberIdx = 0) {
   }
   openModal('🏛 天空の聖堂（転職・上位昇格）', body);
 }
-function promoteJob(memberIdx) { const m = state.party[memberIdx]; const curJob = JOBS[m.job]; if (!curJob.nextJob || m.lv < curJob.reqLv) return; const nj = JOBS[curJob.nextJob]; m.job = nj.id; m.lv = 1; m.exp = 0; if (nj.tier === 3) m.lockedMaster = true; nj.skills.filter(s => s.lv <= 1).forEach(s => { if (!m.unlockedSkills.includes(s.id)) m.unlockedSkills.push(s.id); }); showToast(`${m.name} は『${nj.name}』へ上位昇格した！`); openTempleModal(memberIdx); }
-function changeBaseJob(memberIdx, newJobId) { const m = state.party[memberIdx]; if (m.lockedMaster) return; m.job = newJobId; m.lv = 1; m.exp = 0; for (const k in m.baseStats) m.stats[k] = Math.round(m.baseStats[k] * 1.2); JOBS[newJobId].skills.filter(s => s.lv <= 1).forEach(s => { if (!m.unlockedSkills.includes(s.id)) m.unlockedSkills.push(s.id); }); showToast(`${m.name} は『${JOBS[newJobId].name}』へ転職した`); openTempleModal(memberIdx); }
+function promoteJob(memberIdx) {
+  const m = state.party[memberIdx]; const curJob = JOBS[m.job];
+  if (!curJob.nextJob || m.lv < curJob.reqLv) return;
+  const nj = JOBS[curJob.nextJob];
+  const note = nj.tier === 3 ? '※マスター職へ昇格すると他職への転職ができなくなります。' : '※ステータスを引き継ぎLv.1から再スタートします。';
+  askConfirm('🏛 上位昇格の確認', `<strong>${m.name}</strong> を <strong>『${nj.name}』</strong> へ上位昇格させますか？<br><small style="color:#fde68a;">${note}</small>`, () => {
+    m.job = nj.id; m.lv = 1; m.exp = 0; if (nj.tier === 3) m.lockedMaster = true;
+    nj.skills.filter(s => s.lv <= 1).forEach(s => { if (!m.unlockedSkills.includes(s.id)) m.unlockedSkills.push(s.id); });
+    showToast(`${m.name} は『${nj.name}』へ上位昇格した！`); openTempleModal(memberIdx);
+  });
+}
+function changeBaseJob(memberIdx, newJobId) {
+  const m = state.party[memberIdx]; if (m.lockedMaster) return;
+  const nj = JOBS[newJobId];
+  askConfirm('🏛 転職の確認', `<strong>${m.name}</strong> を <strong>『${nj.name}』</strong> へ転職させますか？<br><small style="color:#94a3b8;">※スキルのみ引継、ステータスは初期値+20%でLv.1になります。</small>`, () => {
+    m.job = newJobId; m.lv = 1; m.exp = 0; for (const k in m.baseStats) m.stats[k] = Math.round(m.baseStats[k] * 1.2);
+    JOBS[newJobId].skills.filter(s => s.lv <= 1).forEach(s => { if (!m.unlockedSkills.includes(s.id)) m.unlockedSkills.push(s.id); });
+    showToast(`${m.name} は『${nj.name}』へ転職した`); openTempleModal(memberIdx);
+  });
+}
 
 function openShopModal() {
   const itemRows = ['potion', 'hipotion', 'ether', 'protect_gem'].map(k => { const it = ITEMS_MASTER[k]; return `<div class="list-card"><div><strong>${it.name}</strong>（所持: ${state.items[k]||0}）<br><span style="font-size:11px; color:#94a3b8;">${it.desc}</span></div><button class="btn-sm" ${state.gold>=it.price?'':'disabled'} onclick="buyItem('${k}')">購入 (${it.price}G)</button></div>`; }).join('');
@@ -4083,9 +4917,27 @@ function openShopModal() {
   const picoHtml = state.flags.picoJoined ? `<div style="background:rgba(14,116,144,0.3); border:1px solid #38bdf8; padding:10px; border-radius:6px; margin-bottom:10px;"><strong>💎 相棒ピコの魔石給餌（現在：${state.picoElement}属性）</strong><div style="margin-top:6px;"><button class="btn-sm" ${(state.items.light_stone||0)>0?'':'disabled'} onclick="feedPico('light_stone','光')">光の魔石(${state.items.light_stone||0})</button> <button class="btn-sm" ${(state.items.fire_stone||0)>0?'':'disabled'} onclick="feedPico('fire_stone','火')">火の魔石(${state.items.fire_stone||0})</button> <button class="btn-sm" ${(state.items.thunder_stone||0)>0?'':'disabled'} onclick="feedPico('thunder_stone','雷')">雷の魔石(${state.items.thunder_stone||0})</button></div></div>` : '';
   openModal('🧪 雑貨屋・防具 ＆ ピコ給餌', picoHtml + itemRows + '<div style="font-weight:bold; color:#fde68a; margin:8px 0;">防具</div>' + armorRows);
 }
-function buyItem(k) { const it = ITEMS_MASTER[k]; if (state.gold < it.price) return; state.gold -= it.price; state.items[k] = (state.items[k]||0) + 1; showToast(`${it.name}を購入！`); openShopModal(); }
-function buyArmor(aId) { const a = ARMORS_MASTER.find(x => x.id === aId); if (state.gold < a.price) return; state.gold -= a.price; state.armors.push(aId); showToast(`${a.name}を購入！`); openShopModal(); }
-function feedPico(k, elem) { if ((state.items[k]||0) <= 0) return; state.items[k]--; state.picoElement = elem; const p = state.party.find(m => m.id === 'pico'); if (p) p.color = elem === '火' ? '#ef4444' : elem === '雷' ? '#eab308' : '#38bdf8'; showToast(`ピコが${elem}属性に変化した！`); openShopModal(); }
+function buyItem(k) {
+  const it = ITEMS_MASTER[k]; if (state.gold < it.price) return;
+  askConfirm('🧪 購入の確認', `<strong>${it.price}G</strong> で <strong>${it.name}</strong> を1個購入しますか？`, () => {
+    state.gold -= it.price; state.items[k] = (state.items[k]||0) + 1; showToast(`${it.name}を購入！`); openShopModal();
+  });
+}
+function buyArmor(aId) {
+  const a = ARMORS_MASTER.find(x => x.id === aId); if (state.gold < a.price) return;
+  askConfirm('🛡 防具購入の確認', `<strong>${a.price}G</strong> で <strong>${a.name}</strong> を購入しますか？`, () => {
+    state.gold -= a.price; state.armors.push(aId); showToast(`${a.name}を購入！`); openShopModal();
+  });
+}
+function feedPico(k, elem) {
+  if ((state.items[k]||0) <= 0) return;
+  const it = ITEMS_MASTER[k];
+  askConfirm('💎 ピコへの魔石給餌', `<strong>${it.name}</strong> を1個与えて、ピコを <strong>${elem}属性</strong> に変化させますか？`, () => {
+    state.items[k]--; state.picoElement = elem; const p = state.party.find(m => m.id === 'pico');
+    if (p) p.color = elem === '火' ? '#ef4444' : elem === '雷' ? '#eab308' : '#38bdf8';
+    showToast(`ピコが${elem}属性に変化した！`); openShopModal();
+  });
+}
 
 // ==================== FF-STYLE SIDE-VIEW BATTLE + AUTO MODE ====================
 function toggleAutoBattle() {
@@ -4397,8 +5249,8 @@ function endBattleVictory() {
   state.party.forEach(m => {
     if (m.hp <= 0) m.hp = 1;
     m.exp += totalExp; const job = JOBS[m.job];
-    while (m.exp >= m.lv * 50) {
-      m.exp -= m.lv * 50; m.lv++;
+    while (m.exp >= m.lv * 500) {
+      m.exp -= m.lv * 500; m.lv++;
       for (const k in job.growth) m.stats[k] += job.growth[k];
       const st = getMemberTotalStats(m); m.hp = st.maxHp; m.mp = st.maxMp;
       lvUps.push(`${m.name} Lv.${m.lv}`);
@@ -4450,7 +5302,8 @@ function drawBattleCanvas() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  const area = MAPS[battleState.areaId] || MAPS['1-1'];
+  const area = MAPS[battleState.areaId] || MAPS['field_28'];
+  const bgAreaKey = area.fieldGroup || area.id;
 
   ctx.save();
   if (battleState.screenShake > 0) {
@@ -4458,7 +5311,7 @@ function drawBattleCanvas() {
     ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
   }
 
-  const bgImg = SPRITES['bg_' + area.id];
+  const bgImg = SPRITES['bg_' + bgAreaKey];
   if (bgImg && bgImg._loaded) { ctx.drawImage(bgImg.img || bgImg, 0, 0, W, H); ctx.fillStyle = 'rgba(8, 12, 22, 0.32)'; ctx.fillRect(0, 0, W, H); }
   else {
     const grad = ctx.createLinearGradient(0, 0, 0, H);
