@@ -557,7 +557,7 @@
 <div id="game-wrapper">
   <!-- Top Bar -->
   <div id="top-bar">
-    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v5.6</small></div>
+    <div class="top-title">✦ ソラリス・フロンティア <small style="font-size:10px;color:#94a3b8;">v5.7</small></div>
     <div class="top-stats">
       <span class="badge" id="hdr-loc">タイトル</span>
       <span class="badge" id="hdr-gold">500 G</span>
@@ -587,7 +587,7 @@
         <button class="btn-primary" onclick="startNewGame()">はじめから（オープニングへ）</button>
         <button class="btn-primary" id="btn-continue" style="background:#1e293b; border-color:#64748b;" onclick="loadGame()">つづきから</button>
       </div>
-      <div class="credit-text">v5.6 / MapChip: Pipoya</div>
+      <div class="credit-text">v5.7 / MapChip: Pipoya</div>
     </div>
 
     <!-- Opening Cutscene / Video Screen -->
@@ -785,6 +785,34 @@ WORLD_TILESET.src = 'images/world_tileset.png';
 WORLD_TILESET._loaded = false;
 WORLD_TILESET.onload = () => { WORLD_TILESET._loaded = true; };
 WORLD_TILESET.onerror = () => { WORLD_TILESET._loaded = false; };
+
+// Parallax 1-Sheet Interior Background Images (16:12 = 4:3 exact aspect ratio)
+const INT_BG_IDS = [
+  'int_blacksmith', 'int_temple', 'int_guild', 'int_inn',
+  'int_tavern', 'int_archive', 'int_home', 'int_house_east'
+];
+const INT_BGS = {};
+INT_BG_IDS.forEach(id => {
+  const exts = ['jpg', 'png', 'jpeg'];
+  let idx = 0;
+  const entry = { _loaded: false, img: null };
+  INT_BGS[id] = entry;
+  function tryLoad() {
+    if (idx >= exts.length) return;
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.src = `images/${id}.${exts[idx]}`;
+    im.onload = () => {
+      entry.img = im;
+      entry._loaded = true;
+      if (typeof CHUNK_CACHE !== 'undefined' && CHUNK_CACHE.mapId === id) {
+        CHUNK_CACHE.chunks = {};
+      }
+    };
+    im.onerror = () => { idx++; tryLoad(); };
+  }
+  tryLoad();
+});
 
 function drawWorldTile(ctx, col, row, dx, dy, dw, dh, sw = 1, sh = 1) {
   if (!WORLD_TILESET._loaded) return false;
@@ -1617,14 +1645,14 @@ const MAPS = {
       {"x": 45, "y": 39, "w": 5, "h": 3, "doorX": -1, "roofCol": 4, "wallRow": 44, "winCol": 1, "roof": "#475569", "wall": "#cbd5e1", "trim": "#334155", "label": "📦 港湾第2倉庫"}
     ],
     warps: [
-      { x: 7,  y: 6,  toMap: 'int_blacksmith', toX: 6.5, toY: 7.2, label: '鍛冶工房へ' },
-      { x: 39, y: 5,  toMap: 'int_temple',     toX: 6.5, toY: 7.2, label: '天空の聖堂へ' },
-      { x: 58, y: 6,  toMap: 'int_guild',      toX: 6.5, toY: 7.2, label: '開拓ギルドへ' },
-      { x: 7,  y: 23, toMap: 'int_inn',        toX: 6.5, toY: 7.2, label: '宿屋へ' },
-      { x: 20, y: 23, toMap: 'int_tavern',     toX: 6.5, toY: 7.2, label: '酒場『雲海亭』へ' },
-      { x: 57, y: 23, toMap: 'int_archive',    toX: 6.5, toY: 7.2, label: 'ルミナ古文書館へ' },
-      { x: 68, y: 23, toMap: 'int_house_east', toX: 6.5, toY: 7.2, label: '老開拓士の家へ' },
-      { x: 57, y: 33, toMap: 'int_home',       toX: 6.5, toY: 7.2, label: 'アレンの家へ' }
+      { x: 7,  y: 6,  toMap: 'int_blacksmith', toX: 8.0, toY: 9.6, label: '鍛冶工房へ' },
+      { x: 39, y: 5,  toMap: 'int_temple',     toX: 8.0, toY: 9.6, label: '天空の聖堂へ' },
+      { x: 58, y: 6,  toMap: 'int_guild',      toX: 8.0, toY: 9.6, label: '開拓ギルドへ' },
+      { x: 7,  y: 23, toMap: 'int_inn',        toX: 8.0, toY: 9.6, label: '宿屋へ' },
+      { x: 20, y: 23, toMap: 'int_tavern',     toX: 8.0, toY: 9.6, label: '酒場『雲海亭』へ' },
+      { x: 57, y: 23, toMap: 'int_archive',    toX: 8.0, toY: 9.6, label: 'ルミナ古文書館へ' },
+      { x: 68, y: 23, toMap: 'int_house_east', toX: 8.0, toY: 9.6, label: '老開拓士の家へ' },
+      { x: 57, y: 33, toMap: 'int_home',       toX: 8.0, toY: 9.6, label: 'アレンの家へ' }
     ],
     props: [{"type": "fountain", "x": 39, "y": 27}, {"type": "flowers", "x": 35, "y": 25}, {"type": "flowers", "x": 37, "y": 25}, {"type": "flowers", "x": 36, "y": 26}, {"type": "flowers", "x": 42, "y": 25}, {"type": "flowers", "x": 44, "y": 25}, {"type": "flowers", "x": 43, "y": 26}, {"type": "flowers", "x": 35, "y": 30}, {"type": "flowers", "x": 37, "y": 30}, {"type": "flowers", "x": 36, "y": 31}, {"type": "flowers", "x": 42, "y": 30}, {"type": "flowers", "x": 44, "y": 30}, {"type": "flowers", "x": 43, "y": 31}, {"type": "bench", "x": 36, "y": 24}, {"type": "bench", "x": 43, "y": 24}, {"type": "bench", "x": 36, "y": 32}, {"type": "bench", "x": 43, "y": 32}, {"type": "stall", "x": 32, "y": 23, "color": "#dc2626"}, {"type": "stall", "x": 46, "y": 23, "color": "#2563eb"}, {"type": "stall", "x": 12, "y": 24, "color": "#d97706"}, {"type": "stall", "x": 27, "y": 24, "color": "#16a34a"}, {"type": "lamp", "x": 32, "y": 26}, {"type": "lamp", "x": 47, "y": 26}, {"type": "lamp", "x": 32, "y": 29}, {"type": "lamp", "x": 47, "y": 29}, {"type": "lamp", "x": 37, "y": 11}, {"type": "lamp", "x": 42, "y": 11}, {"type": "lamp", "x": 37, "y": 19}, {"type": "lamp", "x": 42, "y": 19}, {"type": "lamp", "x": 37, "y": 36}, {"type": "lamp", "x": 42, "y": 36}, {"type": "lamp", "x": 37, "y": 44}, {"type": "lamp", "x": 42, "y": 44}, {"type": "lamp", "x": 14, "y": 25}, {"type": "lamp", "x": 64, "y": 25}, {"type": "lamp", "x": 14, "y": 10}, {"type": "lamp", "x": 64, "y": 10}, {"type": "barrel", "x": 31, "y": 46}, {"type": "barrel", "x": 32, "y": 46}, {"type": "barrel", "x": 47, "y": 46}, {"type": "barrel", "x": 48, "y": 46}, {"type": "barrel", "x": 11, "y": 6}, {"type": "barrel", "x": 12, "y": 6}, {"type": "barrel", "x": 24, "y": 23}, {"type": "barrel", "x": 54, "y": 15}],
     signs: [
@@ -1672,261 +1700,249 @@ const MAPS = {
   int_blacksmith: {
     id: 'int_blacksmith', name: 'リナの鍛冶工房（店内）', isTown: true, isInterior: true, theme: 'forge',
     wallRow: 50, winCol: 0, rugColor: '#7f1d1d',
-    w: 13, h: 10, startX: 6.5, startY: 7.2,
+    w: 16, h: 12, startX: 8.0, startY: 9.6,
     tiles: [
-      '#############',
-      '#############',
-      '#AAWWWWWWWAA#',
-      '#WWWWWWWWWWW#',
-      '#WWWCCCCCWWW#',
-      '#WWWWWWWWWWW#',
-      '#AWWWWWWWWWA#',
-      '#WWWWWWWWWWW#',
-      '#WWWWWEEWWWW#',
-      '#############'
+      '################',
+      '################',
+      '################',
+      '#AAA####WWWWAAA#',
+      '#AAAWWCCCCCCAAA#',
+      '#AAAWWWWWWWWWWW#',
+      '#AAAWWWWWWWAAAA#',
+      '#WWAAAWWWWWAAAA#',
+      '#AAWWWWWWWWWWWW#',
+      '#AAAAWWWWWWAAAA#',
+      '#AAAAAAEEAAAAAA#',
+      '#######EE#######'
     ],
     warps: [
-      { x: 7, y: 8, toMap: 'town', toX: 7.5, toY: 7.5, isExit: true },
-      { x: 6, y: 8, toMap: 'town', toX: 7.5, toY: 7.5, isExit: true }
+      { x: 7, y: 10, toMap: 'town', toX: 7.5, toY: 7.5, isExit: true },
+      { x: 8, y: 10, toMap: 'town', toX: 7.5, toY: 7.5, isExit: true },
+      { x: 7, y: 11, toMap: 'town', toX: 7.5, toY: 7.5, isExit: true },
+      { x: 8, y: 11, toMap: 'town', toX: 7.5, toY: 7.5, isExit: true }
     ],
     interiorProps: [
-      { type: 'forge_fire', x: 1, y: 2 }, { type: 'anvil', x: 2, y: 2 },
-      { type: 'weapon_rack', x: 10, y: 2 }, { type: 'weapon_rack', x: 11, y: 2 },
-      { type: 'barrel', x: 1, y: 6 }, { type: 'crate', x: 11, y: 6 },
-      { type: 'rug', x: 5, y: 5, w: 3, h: 3, color: '#7f1d1d' },
-      { type: 'window_beam', x: 3, y: 2 }, { type: 'window_beam', x: 9, y: 2 }
+      { type: 'forge_fire', x: 2, y: 3 }, { type: 'rug', x: 6, y: 6, w: 4, h: 3, color: '#7f1d1d' }
     ],
-    objects: [{ id: 'npc_rina', type: 'npc', x: 6.5, y: 3.3, sprite: 'rina', name: 'リナ' }]
+    objects: [{ id: 'npc_rina', type: 'npc', x: 8.0, y: 4.3, sprite: 'rina', name: 'リナ' }]
   },
   int_temple: {
     id: 'int_temple', name: '天空の聖堂（堂内）', isTown: true, isInterior: true, theme: 'temple',
     wallRow: 48, winCol: 2, rugColor: '#1d4ed8',
-    w: 13, h: 10, startX: 6.5, startY: 7.2,
+    w: 16, h: 12, startX: 8.0, startY: 9.6,
     tiles: [
-      '#############',
-      '#############',
-      '#FFFFAAAFFFF#',
-      '#FFFFFFFFFFF#',
-      '#FAFFFFFFFAF#',
-      '#FFFFFFFFFFF#',
-      '#FAFFFFFFFAF#',
-      '#FFFFFFFFFFF#',
-      '#FFFFFEEFFFF#',
-      '#############'
+      '################',
+      '################',
+      '################',
+      '#FF#FAAAAAAF#FF#',
+      '#FF#FFFFFFFF#FF#',
+      '#FF#AAFFFFAA#FF#',
+      '#FF#AAFFFFAA#FF#',
+      '#FF#AAFFFFAA#FF#',
+      '#FF#AAFFFFAA#FF#',
+      '#FFFFFFFFFFFFFF#',
+      '#######EE#######',
+      '#######EE#######'
     ],
     warps: [
-      { x: 7, y: 8, toMap: 'town', toX: 39.5, toY: 6.5, isExit: true },
-      { x: 6, y: 8, toMap: 'town', toX: 39.5, toY: 6.5, isExit: true }
+      { x: 7, y: 10, toMap: 'town', toX: 39.5, toY: 6.5, isExit: true },
+      { x: 8, y: 10, toMap: 'town', toX: 39.5, toY: 6.5, isExit: true },
+      { x: 7, y: 11, toMap: 'town', toX: 39.5, toY: 6.5, isExit: true },
+      { x: 8, y: 11, toMap: 'town', toX: 39.5, toY: 6.5, isExit: true }
     ],
     interiorProps: [
-      { type: 'rug', x: 5, y: 3, w: 3, h: 5, color: '#1d4ed8' },
-      { type: 'altar', x: 5, y: 2 }, { type: 'altar_orb', x: 6, y: 2 }, { type: 'altar', x: 7, y: 2 },
-      { type: 'candle', x: 4, y: 2 }, { type: 'candle', x: 8, y: 2 },
-      { type: 'pillar', x: 2, y: 4 }, { type: 'pillar', x: 10, y: 4 },
-      { type: 'pillar', x: 2, y: 6 }, { type: 'pillar', x: 10, y: 6 },
-      { type: 'window_beam', x: 3, y: 2 }, { type: 'window_beam', x: 9, y: 2 }
+      { type: 'altar_orb', x: 7.5, y: 2.5 }, { type: 'candle', x: 6, y: 2.5 }, { type: 'candle', x: 9, y: 2.5 }
     ],
-    objects: [{ id: 'npc_hermes', type: 'npc', x: 6.5, y: 3.4, sprite: 'npc_hermes', name: '老神官エルメス' }]
+    objects: [{ id: 'npc_hermes', type: 'npc', x: 8.0, y: 4.5, sprite: 'npc_hermes', name: '老神官エルメス' }]
   },
   int_guild: {
     id: 'int_guild', name: '開拓ギルド本部（館内）', isTown: true, isInterior: true, theme: 'guild',
     wallRow: 46, winCol: 1, rugColor: '#92400e',
-    w: 13, h: 10, startX: 6.5, startY: 7.2,
+    w: 16, h: 12, startX: 8.0, startY: 9.6,
     tiles: [
-      '#############',
-      '#############',
-      '#AAWWWWWWWAA#',
-      '#WWWWWWWWWWW#',
-      '#WWCCCCCCCWW#',
-      '#WWWWWWWWWWW#',
-      '#WWAAWWWAAWW#',
-      '#WWWWWWWWWWW#',
-      '#WWWWWEEWWWW#',
-      '#############'
+      '################',
+      '################',
+      '################',
+      '#AAAWWWWWWWWAAA#',
+      '#WWWWCCCCCCWWWW#',
+      '#AAWWWWWWWWWWAA#',
+      '#AAWWWWWWWWWWAA#',
+      '#WWWWWWWWWWWWWW#',
+      '#WWAAAWWWWAAAWW#',
+      '#WWAAAWWWWAAAWW#',
+      '#AAWWWWEEWWWWAA#',
+      '#######EE#######'
     ],
     warps: [
-      { x: 7, y: 8, toMap: 'town', toX: 58.5, toY: 7.5, isExit: true },
-      { x: 6, y: 8, toMap: 'town', toX: 58.5, toY: 7.5, isExit: true }
+      { x: 7, y: 10, toMap: 'town', toX: 58.5, toY: 7.5, isExit: true },
+      { x: 8, y: 10, toMap: 'town', toX: 58.5, toY: 7.5, isExit: true },
+      { x: 7, y: 11, toMap: 'town', toX: 58.5, toY: 7.5, isExit: true },
+      { x: 8, y: 11, toMap: 'town', toX: 58.5, toY: 7.5, isExit: true }
     ],
     interiorProps: [
-      { type: 'rug', x: 5, y: 5, w: 3, h: 3, color: '#92400e' },
-      { type: 'bookshelf', x: 1, y: 2 }, { type: 'plant', x: 2, y: 2 },
-      { type: 'board', x: 5, y: 1 }, { type: 'board', x: 7, y: 1 },
-      { type: 'bookshelf', x: 10, y: 2 }, { type: 'plant', x: 11, y: 2 },
-      { type: 'table_map', x: 3, y: 6 }, { type: 'table_map', x: 4, y: 6 },
-      { type: 'table_wood', x: 8, y: 6 }, { type: 'table_wood', x: 9, y: 6 },
-      { type: 'window_beam', x: 3, y: 2 }, { type: 'window_beam', x: 9, y: 2 }
+      { type: 'rug', x: 6, y: 6, w: 4, h: 3, color: '#92400e' }
     ],
     objects: [
-      { id: 'npc_baldo', type: 'npc', x: 5.5, y: 3.3, sprite: 'npc_baldo', name: 'ギルド長バルド' },
-      { id: 'npc_kyle',  type: 'npc', x: 8.5, y: 5.2, sprite: 'kyle',      name: 'カイル' }
+      { id: 'npc_baldo', type: 'npc', x: 7.8,  y: 3.9, sprite: 'npc_baldo', name: 'ギルド長バルド' },
+      { id: 'npc_kyle',  type: 'npc', x: 10.6, y: 6.8, sprite: 'kyle',      name: 'カイル' }
     ]
   },
   int_inn: {
     id: 'int_inn', name: '宿屋『雲上の止まり木』（店内）', isTown: true, isInterior: true, theme: 'inn',
     wallRow: 44, winCol: 0, rugColor: '#9f1239',
-    w: 13, h: 10, startX: 6.5, startY: 7.2,
+    w: 16, h: 12, startX: 8.0, startY: 9.6,
     tiles: [
-      '#############',
-      '#############',
-      '#AAWWWWWAAAW#',
-      '#WWWWWWWWWWW#',
-      '#WWCCCCWWWWW#',
-      '#WWWWWWWWWWW#',
-      '#AWWWWWWWAAW#',
-      '#WWWWWWWWWWW#',
-      '#WWWWWEEWWWW#',
-      '#############'
+      '################',
+      '################',
+      '################',
+      '#AAAAAAWWAAAAAA#',
+      '#AAAAWWWWAAAAAA#',
+      '#AAAAWWWWWWWWWW#',
+      '#AAAAWWWWWWAAAA#',
+      '#CCCCWWWWWWAAAA#',
+      '#WWWWWWWWWWAAAA#',
+      '#WWWWWWWWWWAAAA#',
+      '#AAAAWWEEWWWWAA#',
+      '#######EE#######'
     ],
     warps: [
-      { x: 7, y: 8, toMap: 'town', toX: 7.5, toY: 24.5, isExit: true },
-      { x: 6, y: 8, toMap: 'town', toX: 7.5, toY: 24.5, isExit: true }
+      { x: 7, y: 10, toMap: 'town', toX: 7.5, toY: 24.5, isExit: true },
+      { x: 8, y: 10, toMap: 'town', toX: 7.5, toY: 24.5, isExit: true },
+      { x: 7, y: 11, toMap: 'town', toX: 7.5, toY: 24.5, isExit: true },
+      { x: 8, y: 11, toMap: 'town', toX: 7.5, toY: 24.5, isExit: true }
     ],
     interiorProps: [
-      { type: 'rug', x: 5, y: 5, w: 3, h: 3, color: '#9f1239' },
-      { type: 'fireplace', x: 1, y: 2 }, { type: 'plant', x: 2, y: 2 },
-      { type: 'bed', x: 8, y: 2 }, { type: 'bed', x: 9, y: 2 }, { type: 'bookshelf', x: 10, y: 2 },
-      { type: 'plant', x: 1, y: 6 },
-      { type: 'table_cloth', x: 9, y: 6 }, { type: 'table_cloth', x: 10, y: 6 },
-      { type: 'window_beam', x: 3, y: 2 }, { type: 'window_beam', x: 9, y: 2 }
+      { type: 'fireplace', x: 4.5, y: 2.8 }
     ],
-    objects: [{ id: 'npc_mia', type: 'npc', x: 4.5, y: 3.3, sprite: 'npc_mia', name: '看板娘ミア' }]
+    objects: [{ id: 'npc_mia', type: 'npc', x: 3.4, y: 6.9, sprite: 'npc_mia', name: '看板娘ミア' }]
   },
   int_tavern: {
     id: 'int_tavern', name: '酒場『雲海亭』（店内）', isTown: true, isInterior: true, theme: 'tavern',
     wallRow: 46, winCol: 0, rugColor: '#7c2d12',
-    w: 13, h: 10, startX: 6.5, startY: 7.2,
+    w: 16, h: 12, startX: 8.0, startY: 9.6,
     tiles: [
-      '#############',
-      '#############',
-      '#AAWWWWWWWAA#',
-      '#WWWWWWWWWWW#',
-      '#WWCCCCCCCWW#',
-      '#WWWWWWWWWWW#',
-      '#WWAAWWWAAWW#',
-      '#WWWWWWWWWWW#',
-      '#WWWWWEEWWWW#',
-      '#############'
+      '################',
+      '################',
+      '################',
+      '#AAAWWWWWWWAAAA#',
+      '#AAWCCCCCCCWWWW#',
+      '#AAWWWWWWWWWWAA#',
+      '#WWWWWWWWWWWWWW#',
+      '#WAAWWWWWWWWAAW#',
+      '#WAAWWWWWWWWAAW#',
+      '#WWAAAWWWWAAAWW#',
+      '#WWAAAWEEWAAAWW#',
+      '#######EE#######'
     ],
     warps: [
-      { x: 7, y: 8, toMap: 'town', toX: 20.5, toY: 24.5, isExit: true },
-      { x: 6, y: 8, toMap: 'town', toX: 20.5, toY: 24.5, isExit: true }
+      { x: 7, y: 10, toMap: 'town', toX: 20.5, toY: 24.5, isExit: true },
+      { x: 8, y: 10, toMap: 'town', toX: 20.5, toY: 24.5, isExit: true },
+      { x: 7, y: 11, toMap: 'town', toX: 20.5, toY: 24.5, isExit: true },
+      { x: 8, y: 11, toMap: 'town', toX: 20.5, toY: 24.5, isExit: true }
     ],
     interiorProps: [
-      { type: 'rug', x: 5, y: 5, w: 3, h: 3, color: '#7c2d12' },
-      { type: 'barrel', x: 1, y: 2 }, { type: 'barrel', x: 2, y: 2 },
-      { type: 'liquor_shelf', x: 5, y: 1 }, { type: 'liquor_shelf', x: 7, y: 1 },
-      { type: 'fireplace', x: 10, y: 2 }, { type: 'barrel', x: 11, y: 2 },
-      { type: 'table_tavern', x: 3, y: 6 }, { type: 'table_tavern', x: 4, y: 6 },
-      { type: 'table_tavern', x: 8, y: 6 }, { type: 'table_tavern', x: 9, y: 6 },
-      { type: 'window_beam', x: 3, y: 2 }, { type: 'window_beam', x: 9, y: 2 }
+      { type: 'fireplace', x: 13.0, y: 2.8 }
     ],
     objects: [
-      { id: 'npc_barkeep', type: 'npc', x: 6.5, y: 3.3, sprite: 'npc_barkeep', name: '酒場のマスター' },
-      { id: 'npc_hunter',  type: 'npc', x: 2.5, y: 6.5, sprite: 'npc_guts',    name: 'ベテラン狩人' },
-      { id: 'npc_traveler',type: 'npc', x: 10.5, y: 6.5, sprite: 'npc_tobio',  name: '噂好きの旅人' }
+      { id: 'npc_barkeep', type: 'npc', x: 7.8,  y: 3.9, sprite: 'npc_barkeep', name: '酒場のマスター' },
+      { id: 'npc_hunter',  type: 'npc', x: 3.8,  y: 6.7, sprite: 'npc_guts',    name: 'ベテラン狩人' },
+      { id: 'npc_traveler',type: 'npc', x: 11.6, y: 6.7, sprite: 'npc_tobio',   name: '噂好きの旅人' }
     ]
   },
   int_archive: {
     id: 'int_archive', name: 'ルミナ古文書館（館内）', isTown: true, isInterior: true, theme: 'archive',
     wallRow: 48, winCol: 2, rugColor: '#1e3a8a',
-    w: 13, h: 10, startX: 6.5, startY: 7.2,
+    w: 16, h: 12, startX: 8.0, startY: 9.6,
     tiles: [
-      '#############',
-      '#############',
-      '#AAAFWWWFFAA#',
-      '#FFFFFFFFFWW#',
-      '#FAAFFFFFAAW#',
-      '#FFFFFFFFFFF#',
-      '#FAAFFFFFAAW#',
-      '#FFFFFFFFFFF#',
-      '#FFFFFEEFFFF#',
-      '#############'
+      '################',
+      '################',
+      '################',
+      '#FFFFFFFFFFFFFF#',
+      '#FFAAAAFFAAAAFF#',
+      '#FFFFFFFFFFFFFF#',
+      '#FFAAAAWWAAAAFF#',
+      '#FFFFFFAAFFFFFF#',
+      '#FFAAAAWWAAAAFF#',
+      '#FFFFFFAAFFFFFF#',
+      '#AAFFFFEEFFFFAA#',
+      '#######EE#######'
     ],
     warps: [
-      { x: 7, y: 8, toMap: 'town', toX: 57.5, toY: 24.5, isExit: true },
-      { x: 6, y: 8, toMap: 'town', toX: 57.5, toY: 24.5, isExit: true }
+      { x: 7, y: 10, toMap: 'town', toX: 57.5, toY: 24.5, isExit: true },
+      { x: 8, y: 10, toMap: 'town', toX: 57.5, toY: 24.5, isExit: true },
+      { x: 7, y: 11, toMap: 'town', toX: 57.5, toY: 24.5, isExit: true },
+      { x: 8, y: 11, toMap: 'town', toX: 57.5, toY: 24.5, isExit: true }
     ],
     interiorProps: [
-      { type: 'rug', x: 5, y: 3, w: 3, h: 5, color: '#1e3a8a' },
-      { type: 'bookshelf', x: 1, y: 2 }, { type: 'bookshelf', x: 2, y: 2 }, { type: 'bookshelf', x: 3, y: 2 },
-      { type: 'bookshelf', x: 10, y: 2 }, { type: 'bookshelf', x: 11, y: 2 },
-      { type: 'bookshelf', x: 2, y: 4 }, { type: 'bookshelf', x: 3, y: 4 },
-      { type: 'bookshelf', x: 9, y: 4 }, { type: 'bookshelf', x: 10, y: 4 },
-      { type: 'table_map', x: 2, y: 6 }, { type: 'table_map', x: 3, y: 6 },
-      { type: 'table_map', x: 9, y: 6 }, { type: 'table_map', x: 10, y: 6 },
-      { type: 'window_beam', x: 3, y: 2 }, { type: 'window_beam', x: 9, y: 2 }
+      { type: 'candle', x: 14.5, y: 8.5 }
     ],
     objects: [
-      { id: 'npc_librarian', type: 'npc', x: 6.5, y: 3.2, sprite: 'npc_hermes', name: '古文書館の館長' },
-      { id: 'npc_bookworm',  type: 'npc', x: 8.5, y: 5.2, sprite: 'npc_noah',   name: '歴史研究家' }
+      { id: 'npc_librarian', type: 'npc', x: 8.0,  y: 3.6, sprite: 'npc_hermes', name: '古文書館の館長' },
+      { id: 'npc_bookworm',  type: 'npc', x: 10.5, y: 5.5, sprite: 'npc_noah',   name: '歴史研究家' }
     ]
   },
   int_home: {
     id: 'int_home', name: 'アレンの家（室内）', isTown: true, isInterior: true, theme: 'home',
     wallRow: 46, winCol: 0, rugColor: '#1e40af',
-    w: 13, h: 10, startX: 6.5, startY: 7.2,
+    w: 16, h: 12, startX: 8.0, startY: 9.6,
     tiles: [
-      '#############',
-      '#############',
-      '#AAWWWWWWWAA#',
-      '#WWWWWWWWWWW#',
-      '#WWWWAAAWWWW#',
-      '#WWWWWWWWWWW#',
-      '#AWWWWWWWWWA#',
-      '#WWWWWWWWWWW#',
-      '#WWWWWEEWWWW#',
-      '#############'
+      '################',
+      '################',
+      '################',
+      '#AAAAAAAAWWAAAA#',
+      '#AAAAWWWWWWAAAA#',
+      '#AAAWWWWWWWAAAA#',
+      '#AAAWWAAAAWWWWW#',
+      '#AAAWWAAAAWWWWW#',
+      '#WWWWWAAAAWWWWW#',
+      '#WWWWWWWWWWWWWW#',
+      '#AWWWWWEEWWWAAA#',
+      '#######EE#######'
     ],
     warps: [
-      { x: 7, y: 8, toMap: 'town', toX: 57.5, toY: 34.5, isExit: true },
-      { x: 6, y: 8, toMap: 'town', toX: 57.5, toY: 34.5, isExit: true }
+      { x: 7, y: 10, toMap: 'town', toX: 57.5, toY: 34.5, isExit: true },
+      { x: 8, y: 10, toMap: 'town', toX: 57.5, toY: 34.5, isExit: true },
+      { x: 7, y: 11, toMap: 'town', toX: 57.5, toY: 34.5, isExit: true },
+      { x: 8, y: 11, toMap: 'town', toX: 57.5, toY: 34.5, isExit: true }
     ],
     interiorProps: [
-      { type: 'rug', x: 4, y: 4, w: 5, h: 3, color: '#1e40af' },
-      { type: 'fireplace', x: 1, y: 2 }, { type: 'kitchen', x: 2, y: 2 },
-      { type: 'bed', x: 10, y: 2 }, { type: 'bookshelf', x: 11, y: 2 },
-      { type: 'table_cloth', x: 5, y: 4 }, { type: 'table_cloth', x: 6, y: 4 }, { type: 'table_cloth', x: 7, y: 4 },
-      { type: 'plant', x: 1, y: 6 }, { type: 'plant', x: 11, y: 6 },
-      { type: 'window_beam', x: 3, y: 2 }, { type: 'window_beam', x: 9, y: 2 }
+      { type: 'fireplace', x: 2.3, y: 3.1 }
     ],
     objects: [
-      { id: 'npc_mom',    type: 'npc',   x: 7.5, y: 3.3, sprite: 'npc_mia', name: 'アレンの母' },
-      { id: 'chest_home', type: 'chest', x: 3.5, y: 3.2, sprite: 'chest',   drops: ['potion', 'potion'], label: 'タンスのへそくり' }
+      { id: 'npc_mom',    type: 'npc',   x: 7.2, y: 4.8, sprite: 'npc_mia', name: 'アレンの母' },
+      { id: 'chest_home', type: 'chest', x: 2.2, y: 7.4, sprite: 'chest',   drops: ['potion', 'potion'], label: 'タンスのへそくり', embeddedInBg: true }
     ]
   },
   int_house_east: {
     id: 'int_house_east', name: '老開拓士の家（室内）', isTown: true, isInterior: true, theme: 'guild',
     wallRow: 46, winCol: 0, rugColor: '#0f766e',
-    w: 13, h: 10, startX: 6.5, startY: 7.2,
+    w: 16, h: 12, startX: 8.0, startY: 9.6,
     tiles: [
-      '#############',
-      '#############',
-      '#AAWWWWWWWAA#',
-      '#WWWWWWWWWWW#',
-      '#WWWWAAAWWWW#',
-      '#WWWWWWWWWWW#',
-      '#WWAAWWWAAWW#',
-      '#WWWWWWWWWWW#',
-      '#WWWWWEEWWWW#',
-      '#############'
+      '################',
+      '################',
+      '################',
+      '#AAAAAAWWWWAAAA#',
+      '#WWWWWWWWWWAAAA#',
+      '#AWWWWWWWWWAAAA#',
+      '#AWWWWAAAAWWWWW#',
+      '#AWWWWAAAAWWWWW#',
+      '#WWWWWWWWWWWWWW#',
+      '#AAWWWWWWWWWWAA#',
+      '#AAAAWWEEWWAAAA#',
+      '#######EE#######'
     ],
     warps: [
-      { x: 7, y: 8, toMap: 'town', toX: 68.5, toY: 24.5, isExit: true },
-      { x: 6, y: 8, toMap: 'town', toX: 68.5, toY: 24.5, isExit: true }
+      { x: 7, y: 10, toMap: 'town', toX: 68.5, toY: 24.5, isExit: true },
+      { x: 8, y: 10, toMap: 'town', toX: 68.5, toY: 24.5, isExit: true },
+      { x: 7, y: 11, toMap: 'town', toX: 68.5, toY: 24.5, isExit: true },
+      { x: 8, y: 11, toMap: 'town', toX: 68.5, toY: 24.5, isExit: true }
     ],
     interiorProps: [
-      { type: 'rug', x: 4, y: 4, w: 5, h: 3, color: '#0f766e' },
-      { type: 'fireplace', x: 1, y: 2 }, { type: 'weapon_rack', x: 2, y: 2 },
-      { type: 'bed', x: 10, y: 2 }, { type: 'bookshelf', x: 11, y: 2 },
-      { type: 'table_map', x: 5, y: 4 }, { type: 'table_map', x: 6, y: 4 }, { type: 'table_map', x: 7, y: 4 },
-      { type: 'bookshelf', x: 3, y: 6 }, { type: 'plant', x: 4, y: 6 },
-      { type: 'crate', x: 8, y: 6 }, { type: 'barrel', x: 9, y: 6 },
-      { type: 'window_beam', x: 3, y: 2 }, { type: 'window_beam', x: 9, y: 2 }
+      { type: 'fireplace', x: 2.9, y: 3.1 }
     ],
     objects: [
-      { id: 'npc_veteran',  type: 'npc', x: 6.5, y: 3.3, sprite: 'npc_baldo', name: '元・開拓士ゲンゾウ' },
-      { id: 'npc_scholar2', type: 'npc', x: 9.5, y: 5.2, sprite: 'npc_noah',  name: '旅の記録官' }
+      { id: 'npc_veteran',  type: 'npc', x: 8.0,  y: 4.7, sprite: 'npc_baldo', name: '元・開拓士ゲンゾウ' },
+      { id: 'npc_scholar2', type: 'npc', x: 11.4, y: 7.2, sprite: 'npc_noah',  name: '旅の記録官' }
     ]
   },
   world_1: {
@@ -2660,7 +2676,7 @@ function updatePlayerMovement() {
 
 function findNearestInteractable() {
   const map = MAPS[mapState.mapId];
-  let best = null, bestD = 1.85;
+  let best = null, bestD = map.isInterior ? 2.35 : 1.85;
   for (const obj of map.objects) {
     if (isObjectHidden(obj)) continue;
     const d = Math.hypot(obj.x - mapState.px, obj.y - mapState.py);
@@ -2808,7 +2824,7 @@ function handleObjectInteraction(obj) {
   }
 }
 
-// ==================== CHUNK-CACHED 60FPS MAP RENDERER (v5.6) ====================
+// ==================== CHUNK-CACHED 60FPS MAP RENDERER (v5.7) ====================
 const CHUNK_TILES = 16; // 16x16 tiles per chunk (~704x704px) -> always stays well under iOS Safari GPU texture limits!
 let CHUNK_CACHE = { mapId: null, ts: 0, tilesetLoaded: false, chunks: {} };
 let CANVAS_METRICS = { mapW: 0, mapH: 0, btlW: 0, btlH: 0, dpr: 1, dirty: true };
@@ -3151,7 +3167,7 @@ function getOrBuildChunk(map, TS, cx, cy) {
     }
   }
 
-  // 3.4. Real Pipoya TILESET Interior Furniture, Rugs, Sunbeams & Wall Decor (v5.6)
+  // 3.4. Real Pipoya TILESET Interior Furniture, Rugs, Sunbeams & Wall Decor (v5.7)
   if (map.interiorProps) {
     // Pass 1: Floor Rugs (using real TILESET carpet tiles when loaded) & Window Sunbeams
     for (const pr of map.interiorProps) {
@@ -3327,7 +3343,7 @@ function drawMapCanvas() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const TS = (W < 520) ? 44 : TILE_SIZE;
 
-  const curTsReady = map.isWorld ? WORLD_TILESET._loaded : TILESET._loaded;
+  const curTsReady = map.isWorld ? WORLD_TILESET._loaded : (map.isInterior && INT_BGS[map.id] ? INT_BGS[map.id]._loaded : TILESET._loaded);
   if (CHUNK_CACHE.mapId !== map.id || CHUNK_CACHE.ts !== TS || CHUNK_CACHE.tilesetLoaded !== curTsReady) {
     CHUNK_CACHE = { mapId: map.id, ts: TS, tilesetLoaded: curTsReady, chunks: {} };
   }
@@ -3343,17 +3359,31 @@ function drawMapCanvas() {
   ctx.fillStyle = map.isInterior ? '#05070e' : '#0b1528';
   ctx.fillRect(0, 0, W, H);
 
-  // 1. Blit ONLY the 1~4 visible chunks (small GPU textures -> silky smooth 60fps on mobile!)
-  const chunkPx = CHUNK_TILES * TS;
-  const cx0 = Math.max(0, Math.floor(camX / chunkPx));
-  const cy0 = Math.max(0, Math.floor(camY / chunkPx));
-  const cx1 = Math.min(Math.ceil(map.w / CHUNK_TILES) - 1, Math.floor((camX + W) / chunkPx));
-  const cy1 = Math.min(Math.ceil(map.h / CHUNK_TILES) - 1, Math.floor((camY + H) / chunkPx));
+  // 1. Parallax 1-Sheet Interior Background (if images/int_*.jpg is loaded) OR Chunk Blit
+  const intBg = map.isInterior ? INT_BGS[map.id] : null;
+  if (intBg && intBg._loaded && intBg.img) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(intBg.img, Math.floor(-camX), Math.floor(-camY), map.w * TS, map.h * TS);
+    // Subtle EXIT prompt on bottom doorway mat
+    const exX = Math.floor(8 * TS - camX), exY = Math.floor(11.3 * TS - camY);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)'; ctx.fillRect(exX - 24, exY - 11, 48, 15);
+    ctx.fillStyle = '#fde047'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('▼EXIT', exX, exY);
+    ctx.restore();
+  } else {
+    const chunkPx = CHUNK_TILES * TS;
+    const cx0 = Math.max(0, Math.floor(camX / chunkPx));
+    const cy0 = Math.max(0, Math.floor(camY / chunkPx));
+    const cx1 = Math.min(Math.ceil(map.w / CHUNK_TILES) - 1, Math.floor((camX + W) / chunkPx));
+    const cy1 = Math.min(Math.ceil(map.h / CHUNK_TILES) - 1, Math.floor((camY + H) / chunkPx));
 
-  for (let cy = cy0; cy <= cy1; cy++) {
-    for (let cx = cx0; cx <= cx1; cx++) {
-      const chunkCanvas = getOrBuildChunk(map, TS, cx, cy);
-      ctx.drawImage(chunkCanvas, Math.floor(cx * chunkPx - camX), Math.floor(cy * chunkPx - camY));
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const chunkCanvas = getOrBuildChunk(map, TS, cx, cy);
+        ctx.drawImage(chunkCanvas, Math.floor(cx * chunkPx - camX), Math.floor(cy * chunkPx - camY));
+      }
     }
   }
 
@@ -3444,8 +3474,23 @@ function drawMapCanvas() {
     } else {
       const obj = d.obj;
       const sx = Math.floor(obj.x * TS - camX), sy = Math.floor(obj.y * TS - camY);
+      const isEmbedded = obj.embeddedInBg && map.isInterior && INT_BGS[map.id] && INT_BGS[map.id]._loaded;
       if ((obj.type === 'chest' || obj.type === 'gather') && state.openedObjects[obj.id]) {
-        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(sx - 12, sy - 8, 24, 12); continue;
+        if (!isEmbedded) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(sx - 12, sy - 8, 24, 12); }
+        continue;
+      }
+      if (isEmbedded) {
+        const spA = 0.45 + Math.sin(globalTick * 0.14) * 0.35;
+        ctx.fillStyle = `rgba(253, 224, 71, ${spA})`;
+        ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('✦', sx, sy - 14 + Math.sin(globalTick * 0.12) * 3);
+        if (nearTarget === obj) {
+          ctx.fillStyle = 'rgba(9, 13, 22, 0.88)'; ctx.fillRect(sx - 54, sy - 44, 108, 19);
+          ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 1; ctx.strokeRect(sx - 54, sy - 44, 108, 19);
+          ctx.fillStyle = '#fde68a'; ctx.font = 'bold 11px sans-serif';
+          ctx.fillText(obj.name || obj.label, sx, sy - 31);
+        }
+        continue;
       }
       ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.beginPath(); ctx.ellipse(sx, sy + 4, obj.type === 'boss' ? 22 : 14, 6, 0, 0, Math.PI * 2); ctx.fill();
       const f = (globalTick % 36 < 18) ? 0 : 1;
